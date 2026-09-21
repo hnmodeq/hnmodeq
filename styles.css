@@ -158,7 +158,7 @@ body.at-contact .site-sidebar .sidebar-tagline,body.at-contact .site-sidebar .si
 to{filter:url(#markerRough);opacity:1;transform:translate(0)}}
 .hero-mark{font-family:var(--font-hand);color:var(--color-light);white-space:nowrap;align-items:center;line-height:1;display:flex;position:absolute;font-size:1.55rem}
 .hero-mark-arrow{width:1.35rem;aspect-ratio:1;object-fit:contain;height:auto;transform:rotate(calc(var(--arrow-rotate,0) * 1deg));pointer-events:none;user-select:none;flex-shrink:0;display:block}
-.hero-mark--tag{--arrow-rotate:-55;top:-2.3rem;left:-.8rem;transform:rotate(-7deg)}
+.hero-mark--tag{--arrow-rotate:-55;top:0;left:-.2rem;transform:rotate(-7deg)}
 .hero-mark--tag .hero-mark-arrow{margin-inline-end:.3rem;transform:rotate(calc(var(--arrow-rotate)*1deg)) translateY(.15em)}
 .hero-mark--dig{--arrow-rotate:100;bottom:-2.1rem;left:1.4rem;transform:rotate(3deg)}
 .sidebar-tagline{font-family:var(--font-poster);color:var(--color-light);font-size:1.32rem}
