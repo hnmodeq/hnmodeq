@@ -114,7 +114,8 @@ button{font-family:inherit;background:none;border:0;color:inherit;cursor:pointer
 .topbar-toggle-stroke{fill:none;stroke:var(--color-accent);stroke-width:14px;stroke-linecap:round}
 
 /* ══════ SIDEBAR ══════ */
-.site-sidebar{width:var(--sidebar-width);z-index:40;gap:1.1rem;pointer-events:none;contain:layout;flex-direction:column;justify-content:space-between;height:100vh;padding:2rem 1.75rem;display:flex;position:fixed;top:0;left:0;overflow:visible}
+.site-sidebar{width:var(--sidebar-width);z-index:40;gap:1.1rem;pointer-events:none;contain:layout;flex-direction:column;justify-content:space-between;height:100vh;padding:2rem 1.75rem;display:flex;position:fixed;top:0;left:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.site-sidebar::-webkit-scrollbar{display:none}
 .site-sidebar>*{pointer-events:auto;flex-shrink:0}
 /* while in contact, keep the name but clear the rest — the field owns the screen */
 .site-sidebar .sidebar-tagline,.site-sidebar .sidebar-stack,.site-sidebar .sidebar-links,.site-sidebar .sidebar-nav,.site-sidebar .sidebar-photo-row,.site-sidebar .sidebar-email-slot{transition:opacity .35s}
@@ -175,7 +176,7 @@ to{filter:url(#markerRough);opacity:1;transform:translate(0)}}
 .sidebar-nav a.is-active{color:var(--color-accent)}
 .sidebar-photo-row{gap:.8rem;display:flex;align-items:flex-end}
 .sidebar-photo-wrap{position:relative;width:44%;flex:none}
-.sidebar-photo,.sidebar-photo-glitch{width:100%;aspect-ratio:1;object-fit:cover;filter:saturate(.9) contrast(1.05);position:relative;display:block}
+.sidebar-photo,.sidebar-photo-glitch{width:100%;height:auto;aspect-ratio:1;object-fit:cover;filter:saturate(.9) contrast(1.05);position:relative;display:block}
 .sidebar-photo-glitch{position:absolute;inset:0;opacity:0;mix-blend-mode:screen}
 .sidebar-photo-wrap:hover .sidebar-photo-glitch{animation:.5s steps(3) infinite photo-glitch}
 @keyframes photo-glitch{0%{opacity:.5;transform:translate(-3%,0);clip-path:inset(8% 0 62% 0)}33%{opacity:.35;transform:translate(3%,2%);clip-path:inset(44% 0 26% 0)}66%{opacity:.45;transform:translate(-2%,-1%);clip-path:inset(70% 0 6% 0)}100%{opacity:0}}
@@ -276,12 +277,12 @@ main{position:relative;z-index:1}
 .portfolio-subheading-line-wrap{display:inline-block;position:relative}
 .portfolio-subheading-underline{width:100%;height:.3em;position:absolute;top:100%;right:0;overflow:visible}
 .portfolio-claim{color:#9b9892;color:#9b9892;color:color-mix(in srgb, var(--color-light) 62%, transparent);margin-top:1rem;font-size:1rem}
-.portfolio-graffiti{position:relative;z-index:1;margin:0 auto;padding:3rem 0 7rem;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.portfolio-graffiti{position:relative;z-index:1;margin:0 auto;padding:3rem 0 4rem;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .portfolio-graffiti-text{font-family:var(--font-poster);color:transparent;-webkit-text-stroke:1.5px #ece7dc40;font-size:clamp(7rem,22vw,17rem);line-height:1;letter-spacing:.02em;transform:rotate(-3deg)}
 .portfolio-graffiti-arrow{width:8%;min-width:2.6rem;height:auto;object-fit:contain;transform:rotate(210deg)}
 
 /* ══════ WORKS STRIP ══════ */
-.works{padding-top:6rem;padding-bottom:6rem;justify-content:flex-start;gap:2.5rem}
+.works{padding-top:3.5rem;padding-bottom:6rem;justify-content:flex-start;gap:2.5rem}
 .works-stack{display:flex;flex-direction:column;gap:2.5rem;width:100%}
 .works-head{display:flex;flex-direction:column;gap:1.2rem}
 .works-kicker-wrap{display:inline-flex;flex-direction:column;width:max-content}
@@ -403,6 +404,28 @@ main{position:relative;z-index:1}
 .contact-top:hover{color:var(--color-accent)}
 .contact-top:before{content:"";z-index:-1;background:var(--color-bg);position:absolute;inset:0;-webkit-mask-image:linear-gradient(270deg,#000 0% 74%,#0000 100%),linear-gradient(#0000,#000 22% 78%,#0000);mask-image:linear-gradient(270deg,#000 0% 74%,#0000 100%),linear-gradient(#0000,#000 22% 78%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
 .contact-foot{z-index:3;position:absolute;bottom:1.1rem;left:50%;transform:translateX(-50%);color:#6c6a68;color:color-mix(in srgb, var(--color-light) 40%, transparent);font-size:.72rem;white-space:nowrap}
+
+/* ══════ DESKTOP / SHORT VIEWPORT — compact sidebar fit ══════ */
+/* full sidebar stack needs ~1130px of height; below that tighten so name,
+   nav AND the email chip always stay on screen */
+@media (min-aspect-ratio: 4/3) and (max-height: 1139px){
+  .site-sidebar{gap:.7rem;padding:1.2rem 1.6rem}
+  .sidebar-name-text{font-size:3.3rem}
+  .hero-mark{font-size:1.35rem}
+  .sidebar-tagline{font-size:1.15rem}
+  .sidebar-links{min-height:0}
+  .sidebar-locale{margin-top:.6rem}
+  .sidebar-nav{gap:.1rem}
+  .sidebar-nav a{font-size:1.42rem;line-height:1.26}
+  .sidebar-photo-wrap{width:38%}
+  .sidebar-grid{grid-template-columns:repeat(3,1fr)}
+  .badge-text{font-size:1.05rem}
+  .sidebar-email{font-size:.8rem}
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 860px){
+  .sidebar-grid{display:none}
+  .sidebar-photo-wrap{width:46%}
+}
 
 /* ══════ MOBILE / NARROW ══════ */
 @media (aspect-ratio < 4/3){
