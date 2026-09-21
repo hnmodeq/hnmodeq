@@ -59,29 +59,10 @@ function bootAfterPreload() {
     t.style.left = (i / 40 * 100) + '%';
     ruler.appendChild(t);
   }
-  const frames = [
-    'assets/work/show/04-DRkT0s_jHM2.jpg',
-    'assets/work/show/10-DNhr_o8MeH0.jpg',
-    'assets/work/show/08-DOanS3MDHtR.jpg',
-    'assets/work/show/05-DRba0ctDObA.jpg',
-    'assets/work/show/00-DSKQemBjAZJ.jpg',
-  ];
-  frames.forEach(f => { const im = new Image(); im.src = f; });
-  const cards = $$('.preloader-card', preloader);
-  let fi = 0;
-  const swap = setInterval(() => {
-    fi = (fi + 1) % frames.length;
-    const topIdx = cards.findIndex(c => c.classList.contains('is-top'));
-    const nextIdx = (topIdx + 1) % cards.length;
-    cards[nextIdx].src = frames[fi];
-    cards[nextIdx].classList.add('is-top');
-    cards[topIdx].classList.remove('is-top');
-  }, 200);
-
   requestAnimationFrame(() => preloader.classList.add('is-booted'));
   let p = 0;
   const t0 = performance.now();
-  const DUR = 1900;
+  const DUR = 1250;
   (function tick(now) {
     const t = clamp((now - t0) / DUR, 0, 1);
     // eased with small stalls — feels like real loading
@@ -96,22 +77,20 @@ function bootAfterPreload() {
     marker.style.left = v + '%';
     if (t < 1) requestAnimationFrame(tick);
     else {
-      clearInterval(swap);
       setTimeout(() => {
         preloader.classList.add('is-done');
         bootAfterPreload();
-        setTimeout(() => preloader.remove(), 1000);
-      }, 260);
+        setTimeout(() => preloader.remove(), 900);
+      }, 140);
     }
   })(t0);
 })();
 
 function runHeroEntrance() {
-  const sb = $('.sidebar-name');
   let x = 0;
   const step = () => {
     x = Math.min(1, x + .06);
-    sb.style.setProperty('--name-in', x.toFixed(3));
+    document.body.style.setProperty('--name-in', x.toFixed(3));
     if (x < 1) requestAnimationFrame(step);
   };
   setTimeout(step, 120);
@@ -183,7 +162,7 @@ function runHeroEntrance() {
 
 /* ══════ FIXED DATAS + SECTION SPY + REVEALS ══════ */
 const secSpy = $('.fixed-datas-section');
-const navLinks = $$('.sidebar-nav a');
+const navLinks = $$('.sidebar-nav a, .topbar-nav a');
 const sections = $$('[data-s]');
 (function spy() {
   const io = new IntersectionObserver(entries => {
@@ -327,10 +306,7 @@ const works = { track: null, gallery: null, counter: $('.works-counter-value'), 
 })();
 
 /* ══════ JOURNEY ORBIT ══════ */
-const orbit = { cards: $$('.journey-card'), zone: $('.journey-orbit'), on: false, t: 0 };
-if (orbit.zone) {
-  new IntersectionObserver(es => es.forEach(en => orbit.on = en.isIntersecting), { threshold: .05 }).observe(orbit.zone);
-}
+/* journey cards are a static tilted fan now — no orbit engine */
 
 /* ══════ CONTACT FIELD ══════ */
 const field = { grid: $('.contact-grid'), area: $('.contact'), x: 0, y: 0, tx: 0, ty: 0, ax: 0, ay: 0, tile: 180, cols: 0, rows: 0, on: false };
@@ -362,7 +338,7 @@ const field = { grid: $('.contact-grid'), area: $('.contact'), x: 0, y: 0, tx: 0
     field.on = en.isIntersecting;
     $('.contact-field').classList.toggle('is-on', en.isIntersecting);
     document.body.classList.toggle('at-contact', en.isIntersecting);
-  }), { threshold: .25 }).observe(field.area);
+  }), { threshold: .45 }).observe(field.area);
 
   let down = false, lx = 0, ly = 0;
   field.area.addEventListener('pointerdown', e => {
@@ -468,24 +444,7 @@ let scrollPY = 0;
     works.track.style.transform = '';
   }
 
-  // journey orbit
-  if (orbit.on && orbit.zone && !REDUCED) {
-    if (!orbit.last) orbit.last = t;
-    orbit.t += (t - orbit.last) * .000135; orbit.last = t;
-    const W = orbit.zone.clientWidth, H = orbit.zone.clientHeight;
-    const scrollSpin = clamp((vh - orbit.zone.getBoundingClientRect().top) / (vh + H), 0, 1) * .9;
-    orbit.cards.forEach(card => {
-      const a = (+card.dataset.angle) * Math.PI / 180 + orbit.t + scrollSpin;
-      const x = Math.cos(a) * W * .30;
-      const yy = Math.sin(a) * H * .30;
-      const depth = (Math.sin(a) + 1) / 2;            // 0 back, 1 front
-      const s = .78 + depth * .3;
-      card.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${yy}px)) rotate(${(Math.cos(a) * 4).toFixed(2)}deg) scale(${s.toFixed(3)})`;
-      card.style.zIndex = Math.round(depth * 20);
-      card.style.opacity = (.55 + depth * .45).toFixed(2);
-      card.style.pointerEvents = 'auto';
-    });
-  }
+  // journey fan: pure CSS, no per-frame work
 
   // transition copy drift
   if (transitionCopy) {
