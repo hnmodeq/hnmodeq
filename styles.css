@@ -213,6 +213,8 @@ main{position:relative;z-index:1}
 /* giant display name — the source's signature hero */
 .hero-display{z-index:2;pointer-events:none;gap:1.2rem;align-items:flex-end;opacity:var(--name-in,0);transform:translateY(calc((1 - var(--name-in, 0)) * 4rem));display:flex;position:absolute;bottom:-2%;left:-1%}
 .hero-display-nameblock{position:relative}
+.hero-display-tag{font-family:var(--font-hand);color:var(--color-light);font-size:1.6rem;line-height:1;white-space:nowrap;align-items:center;gap:.3em;display:flex;position:absolute;bottom:100%;right:1.5rem;margin-bottom:.4rem;transform:rotate(-4deg)}
+.hero-display-tag-arrow{width:1.4rem;height:1.4rem;object-fit:contain;transform:rotate(-55deg) translateY(.15em)}
 .hero-display-name{font-family:var(--font-poster);line-height:.92;letter-spacing:.01em;white-space:nowrap;font-size:clamp(8.5rem,15.5vw,19rem);display:block}
 .hero-display-word{color:var(--color-light);text-shadow:0 0 .04em rgba(236,231,220,.4)}
 .hero-display-word--accent{color:var(--color-text)}
