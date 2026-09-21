@@ -99,7 +99,8 @@ button{font-family:inherit;background:none;border:0;color:inherit;cursor:pointer
   linear-gradient(rgba(23,23,26,.35), rgba(23,23,26,.78))}
 
 /* ══════ TOPBAR ══════ */
-.site-topbar{z-index:50;display:none;position:fixed;top:0;right:0;left:0;padding:1rem 1.1rem;justify-content:space-between;align-items:flex-start;mix-blend-mode:normal}
+.site-topbar{z-index:50;display:flex;pointer-events:none;position:fixed;top:0;right:0;left:0;padding:1rem 1.1rem;justify-content:space-between;align-items:flex-start;mix-blend-mode:normal}
+.site-topbar>*{pointer-events:auto}
 .topbar-tagline{font-family:var(--font-poster);color:var(--color-light);font-size:1.05rem;letter-spacing:.02em}
 .tagline-swap{position:relative;display:inline-block;min-width:4.2em;text-align:right}
 .topbar-tagline .tagline-swap, .sidebar-tagline .tagline-swap{color:var(--color-accent)}
@@ -114,7 +115,7 @@ button{font-family:inherit;background:none;border:0;color:inherit;cursor:pointer
 .topbar-toggle-stroke{fill:none;stroke:var(--color-accent);stroke-width:14px;stroke-linecap:round}
 
 /* ══════ SIDEBAR ══════ */
-.site-sidebar{width:var(--sidebar-width);z-index:40;gap:1.1rem;pointer-events:none;contain:layout;flex-direction:column;justify-content:space-between;height:100vh;padding:2rem 1.75rem;display:flex;position:fixed;top:0;left:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.site-sidebar{width:var(--sidebar-width);z-index:40;gap:1.1rem;pointer-events:none;contain:layout;flex-direction:column;justify-content:space-between;height:100vh;padding:2rem 1.75rem;display:flex;position:fixed;top:0;right:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 .site-sidebar::-webkit-scrollbar{display:none}
 .site-sidebar>*{pointer-events:auto;flex-shrink:0}
 /* while in contact, keep the name but clear the rest — the field owns the screen */
@@ -198,10 +199,10 @@ to{filter:url(#markerRough);opacity:1;transform:translate(0)}}
 /* ══════ SECTIONS BASE ══════ */
 main{position:relative;z-index:1}
 #smooth-wrapper{position:relative;z-index:1}
-.section{min-height:100svh;padding:4rem 2rem;padding-left:calc(var(--sidebar-width) + 2rem);flex-direction:column;justify-content:center;display:flex;position:relative}
+.section{min-height:100svh;padding:4rem 2rem;padding-right:calc(var(--sidebar-width) + 2rem);flex-direction:column;justify-content:center;display:flex;position:relative}
 
 /* ══════ HERO ══════ */
-.hero{min-height:100svh;padding:4rem 2rem;padding-left:calc(var(--sidebar-width) + 2rem);flex-direction:column;justify-content:center;display:flex;position:relative}
+.hero{min-height:100svh;padding:4rem 2rem;padding-right:calc(var(--sidebar-width) + 2rem);flex-direction:column;justify-content:center;display:flex;position:relative}
 .skills-panel{position:relative;max-width:44rem}
 .skills-heading{font-size:5rem;line-height:1.16;letter-spacing:.01em;margin-bottom:1.6rem}
 .skills-heading-line{display:block;white-space:nowrap}
@@ -405,6 +406,15 @@ main{position:relative;z-index:1}
 .contact-top:before{content:"";z-index:-1;background:var(--color-bg);position:absolute;inset:0;-webkit-mask-image:linear-gradient(270deg,#000 0% 74%,#0000 100%),linear-gradient(#0000,#000 22% 78%,#0000);mask-image:linear-gradient(270deg,#000 0% 74%,#0000 100%),linear-gradient(#0000,#000 22% 78%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
 .contact-foot{z-index:3;position:absolute;bottom:1.1rem;left:50%;transform:translateX(-50%);color:#6c6a68;color:color-mix(in srgb, var(--color-light) 40%, transparent);font-size:.72rem;white-space:nowrap}
 
+/* ══════ DESKTOP — MENU toggle + sidebar collapse ══════ */
+@media (min-aspect-ratio: 4/3){
+  .topbar-tagline{visibility:hidden}
+  .site-sidebar{transition:transform .5s cubic-bezier(.76,0,.24,1)}
+  body.sidebar-collapsed .site-sidebar{transform:translateX(103%)}
+  body.sidebar-collapsed{--sidebar-width:0rem}
+  .hero,.section{transition:padding-right .5s cubic-bezier(.76,0,.24,1)}
+}
+
 /* ══════ DESKTOP / SHORT VIEWPORT — compact sidebar fit ══════ */
 /* full sidebar stack needs ~1130px of height; below that tighten so name,
    nav AND the email chip always stay on screen */
@@ -434,7 +444,7 @@ main{position:relative;z-index:1}
   .site-topbar{display:flex}
   .corner-mark--br{display:block}
   .fixed-datas{display:none}
-  .site-sidebar{background:#17171af5;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);width:min(86vw,380px);transform:translateX(-103%);transition:transform .5s cubic-bezier(.76,0,.24,1);overflow-y:auto;padding-top:4.2rem;box-shadow:1rem 0 4rem #0008;gap:calc(1.2 * var(--ui))}
+  .site-sidebar{background:#17171af5;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);width:min(86vw,380px);transform:translateX(103%);transition:transform .5s cubic-bezier(.76,0,.24,1);overflow-y:auto;padding-top:4.2rem;box-shadow:-1rem 0 4rem #0008;gap:calc(1.2 * var(--ui))}
   .site-sidebar.is-open{transform:none}
   .sidebar-name-text{font-size:calc(3.4 * var(--ui))}
   .sidebar-tagline{font-size:calc(1.2 * var(--ui))}

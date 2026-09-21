@@ -231,20 +231,38 @@ const sections = $$('[data-s]');
   nums.forEach(n => io.observe(n));
 })();
 
-/* ══════ MENU (mobile) ══════ */
+/* ══════ MENU (mobile drawer + desktop collapse) ══════ */
 (function menu() {
   const btn = $('.topbar-toggle'), menuEl = $('.site-sidebar');
   if (!btn) return;
+  const label = $('.topbar-toggle-label', btn);
+  const desktop = () => window.matchMedia('(min-aspect-ratio: 4/3)').matches;
+  const sync = () => {
+    if (desktop()) {
+      const collapsed = document.body.classList.contains('sidebar-collapsed');
+      btn.setAttribute('aria-expanded', !collapsed);
+      btn.setAttribute('aria-label', collapsed ? 'باز کردن منو' : 'بستن منو');
+      label.textContent = collapsed ? 'منو' : 'بستن';
+    } else {
+      const open = menuEl.classList.contains('is-open');
+      btn.setAttribute('aria-expanded', open);
+      btn.setAttribute('aria-label', open ? 'بستن منو' : 'باز کردن منو');
+      label.textContent = open ? 'بستن' : 'منو';
+    }
+  };
   btn.addEventListener('click', () => {
-    const open = menuEl.classList.toggle('is-open');
-    btn.setAttribute('aria-expanded', open);
-    $('.topbar-toggle-label', btn).textContent = open ? 'بستن' : 'منو';
+    if (desktop()) document.body.classList.toggle('sidebar-collapsed');
+    else menuEl.classList.toggle('is-open');
+    sync();
   });
-  navLinks.forEach(a => a.addEventListener('click', () => menuEl.classList.remove('is-open')));
+  navLinks.forEach(a => a.addEventListener('click', () => { menuEl.classList.remove('is-open'); sync(); }));
   document.addEventListener('pointerdown', e => {
-    if (menuEl.classList.contains('is-open') && !menuEl.contains(e.target) && !btn.contains(e.target))
-      menuEl.classList.remove('is-open');
+    if (!desktop() && menuEl.classList.contains('is-open') && !menuEl.contains(e.target) && !btn.contains(e.target)) {
+      menuEl.classList.remove('is-open'); sync();
+    }
   });
+  window.addEventListener('resize', sync);
+  sync();
 })();
 
 /* ══════ PORTFOLIO WALL ══════ */
