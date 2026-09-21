@@ -435,6 +435,7 @@ main{position:relative;z-index:1}
 /* ══════ DESKTOP — MENU toggle + sidebar collapse ══════ */
 @media (min-aspect-ratio: 4/3){
   .topbar-tagline{visibility:hidden}
+  .site-topbar{right:calc(var(--sidebar-width));transition:right .5s cubic-bezier(.76,0,.24,1)}
   .site-sidebar{transition:transform .5s cubic-bezier(.76,0,.24,1)}
   body.sidebar-collapsed .site-sidebar{transform:translateX(103%)}
   body.sidebar-collapsed{--sidebar-width:0rem}
