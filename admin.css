@@ -99,7 +99,10 @@ input,textarea,select{font-family:inherit}
 /* ── auth ── */
 .auth-pill{border:1px solid var(--line);border-radius:2rem;padding:.35rem .9rem;font-size:.82rem;color:var(--muted);align-self:center;white-space:nowrap}
 .auth-pill.is-on{border-color:var(--green);color:var(--green)}
-.admin-auth{grid-column:1 / -1}
+/* auth + main share the content column (2nd grid track) — keeping them
+   in one wrapper prevents auto-placement from dropping main into the
+   narrow nav track when auth is present */
+.admin-column{display:flex;flex-direction:column;gap:1.4rem;min-width:0}
 .auth-card{background:linear-gradient(135deg,#232329,#1d1d21);border:1px solid var(--line);border-radius:var(--radius);padding:1.3rem 1.4rem}
 .auth-card h2{font-family:Lalezar,Vazirmatn,sans-serif;font-size:1.25rem;margin:0 0 .4rem}
 .auth-card p{color:var(--muted);font-size:.88rem;margin:.3rem 0}
