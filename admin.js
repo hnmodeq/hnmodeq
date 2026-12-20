@@ -301,7 +301,7 @@ const SECTIONS = [
     filled: () => (data.jobs || []).length > 0,
   },
   {
-    id: 'profile', title: 'عکس پروفایل', single: true,
+    id: 'photo', title: 'عکس پروفایل', single: true,
     fields: [
       F.text('profile.image', 'آدرس عکس', 'مسیر فایل (assets/profile.jpg) یا لینک کامل https://…'),
       F.text('profile.caption', 'زیرنویس عکس'),
