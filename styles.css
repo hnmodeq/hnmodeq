@@ -371,6 +371,7 @@ main{position:relative;z-index:1}
 .journey-card-title{font-family:var(--font-body);color:var(--color-light);font-size:1.02rem;font-weight:700;line-height:1.5;direction:ltr;text-align:right;min-height:4.4em}
 .journey-card-year{color:var(--color-light);font-size:.8rem;margin-top:1rem;padding-top:.7rem;border-top:1px dashed #ece7dc26}
 .journey-credits{flex:1.4;min-width:min(32rem,100%)}
+.journey-about{color:#aca9a2;color:color-mix(in srgb, var(--color-light) 70%, transparent);font-size:1rem;line-height:1.9;margin-bottom:2.2rem;max-width:34rem}
 .journey-credits-title{font-family:var(--font-poster);color:var(--color-light);font-size:1.8rem;margin-bottom:1.2rem}
 .journey-credits-title--exp{margin-top:2.8rem}
 .journey-list{list-style:none;display:flex;flex-direction:column}

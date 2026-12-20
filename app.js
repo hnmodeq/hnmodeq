@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   هومن مدق — portfolio interactions (vanilla, no deps)
+   حسین مدق — portfolio interactions (vanilla, no deps)
    ═══════════════════════════════════════════════════════════ */
 (() => {
 'use strict';
@@ -18,9 +18,32 @@ const fa = (n, pad = 0) => {
   while (s.length < pad) s = '0' + s;
   return s.replace(/\d/g, d => FA[+d]);
 };
+const escHtml = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
-/* ─── work manifest ─── */
-const WORKS = [
+/* ─── CV DATA (cv-data.js + localStorage override from admin panel + Supabase) ─── */
+const CV_KEY = 'hnmodeq-cv-v1';
+function loadCV() {
+  const base = window.CV_DATA_DEFAULTS || {};
+  try {
+    const raw = localStorage.getItem(CV_KEY);
+    if (!raw) return base;
+    const over = JSON.parse(raw);
+    return {
+      ...base, ...over,
+      name:     { ...(base.name     || {}), ...(over.name     || {}) },
+      contact:  { ...(base.contact  || {}), ...(over.contact  || {}) },
+      private:  { ...(base.private  || {}), ...(over.private  || {}) },
+      texts:    { ...(base.texts    || {}), ...(over.texts    || {}) },
+      profile:  { ...(base.profile  || {}), ...(over.profile  || {}) },
+      supabase: { ...(base.supabase || {}), ...(over.supabase || {}) },
+    };
+  } catch { return base; }
+}
+let CV = loadCV();
+window.CV = CV;
+
+/* ─── work manifest (from CV data; fallback = built-in list) ─── */
+const WORKS_FALLBACK = [
   { src: 'assets/work/show/00-DSKQemBjAZJ.jpg', type: 'پارالاکس ۲.۵بعدی', client: 'رسانه تک‌باکس',  views: 68,  url: 'https://www.instagram.com/reel/DSKQemBjAZJ/' },
   { src: 'assets/work/show/01-DSHzE7SjEzI.jpg', type: 'موشن ۲.۵بعدی',    client: 'رسانه تک‌باکس',  views: 20,  url: 'https://www.instagram.com/reel/DSHzE7SjEzI/' },
   { src: 'assets/work/show/02-DSFvR45DEcD.jpg', type: 'موشن دوبعدی',     client: 'رسانه تک‌باکس',  views: 10,  url: 'https://www.instagram.com/reel/DSFvR45DEcD/' },
@@ -33,8 +56,308 @@ const WORKS = [
   { src: 'assets/work/show/09-DOVCe-kjGZa.jpg', type: 'موشن ۲ در ۳بعدی', client: 'پروژه آزاد',     views: 187, url: 'https://www.instagram.com/reel/DOVCe-kjGZa/' },
   { src: 'assets/work/show/10-DNhr_o8MeH0.jpg', type: 'کالر گریدینگ',    client: 'قبل / بعد',      views: 174, url: 'https://www.instagram.com/reel/DNhr_o8MeH0/' },
 ];
-const GRID_SRC = WORKS.map(w => w.src.replace('/show/', '/grid/'))
-  .concat(['assets/work/grid/11-DNP3eAmser-.jpg']);
+let WORKS = (CV.works && CV.works.length) ? CV.works : WORKS_FALLBACK;
+const toGrid = src => src.includes('/show/') ? src.replace('/show/', '/grid/') : src;
+const toWall = src => src.includes('/grid/') ? src.replace('/grid/', '/wall/') : src;
+let GRID_SRC = WORKS.map(w => toGrid(w.src)).concat(['assets/work/grid/11-DNP3eAmser-.jpg']);
+
+function renderCV() {
+  const nameFa = (CV.name && CV.name.fa) || 'حسین مدق';
+  const nameEn = (CV.name && CV.name.en) || 'Hossein Modeq';
+  const parts = nameFa.trim().split(/\s+/);
+  const first = parts[0] || nameFa, last = parts.slice(1).join(' ') || '';
+
+  // document title + meta
+  document.title = `${nameFa} — ${CV.title || ''}`;
+  const setMeta = (sel, attr, val) => { const el = $(sel); if (el && val) el.setAttribute(attr, val); };
+  setMeta('meta[name="description"]', 'content', `${nameFa}؛ ${CV.title || ''}. ${CV.tagline || ''} نمونه‌کارها روی اینستاگرام @bumimreal.`);
+  setMeta('meta[property="og:title"]', 'content', `${nameFa} — ${CV.title || ''}`);
+  setMeta('meta[property="og:description"]', 'content', CV.tagline || '');
+  // JSON-LD
+  const ld = $('script[type="application/ld+json"]');
+  if (ld) {
+    try {
+      const data = JSON.parse(ld.textContent);
+      data.name = nameEn; data.alternateName = nameFa;
+      data.jobTitle = 'Content Production Lead | Video Editor & Motion Designer';
+      ld.textContent = JSON.stringify(data, null, 2);
+    } catch {}
+  }
+
+  // name blocks (sidebar / hero portrait / hero display)
+  [['.sidebar-name-word', '.sidebar-name-word--accent'],
+   ['.hero-portrait-word', '.hero-portrait-word--accent'],
+   ['.hero-display-word', '.hero-display-word--accent']].forEach(([a, b]) => {
+    const w1 = $(a), w2 = $(b);
+    if (w1) w1.textContent = first;
+    if (w2) w2.textContent = last;
+  });
+  const pre = $('.preloader-title-text');
+  if (pre) pre.textContent = `${nameFa} — تدوین / موشن / هوش مصنوعی`;
+  const h1 = $('h1.visually-hidden');
+  if (h1) h1.textContent = `${nameFa} — ${CV.title || ''}`;
+  const foot = $('.contact-foot');
+  if (foot) foot.textContent = `© ۲۰۲۶ ${nameFa} — با عشق و وایب کد، تک‌فایل هم می‌شدم.`;
+  const photoAlt = $('.sidebar-photo');
+  if (photoAlt) photoAlt.setAttribute('alt', `${nameFa} — بومیم`);
+
+  // location (first sidebar locale item — replace only the text node)
+  const loc = $('.sidebar-locale-item');
+  if (loc && CV.location) {
+    [...loc.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = ' ' + CV.location; });
+  }
+
+  // tagline + about
+  const sub = $('.skills-subheading');
+  if (sub && CV.tagline) sub.textContent = CV.tagline;
+  const about = $('#cv-about');
+  if (about && CV.about) about.textContent = CV.about;
+
+  /* ── site texts (data-cv-text) ── */
+  const T = CV.texts || {};
+  const setText = (el, val) => {
+    if (!el || val == null) return;
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = val; return; }
+    }
+    el.insertBefore(document.createTextNode(val), el.firstChild);
+  };
+  $$('[data-cv-text]').forEach(el => {
+    const key = el.dataset.cvText;
+    if (T[key] != null) setText(el, T[key]);
+  });
+  // preloader role + footer template
+  const pre2 = $('.preloader-title-text');
+  if (pre2 && T.preloaderRole) pre2.textContent = `${nameFa} — ${T.preloaderRole}`;
+  const foot2 = $('.contact-foot');
+  if (foot2 && T.footer) foot2.textContent = T.footer.replace('{name}', nameFa);
+  // tagline swap words
+  if (Array.isArray(T.swapWords) && T.swapWords.length) {
+    $$('.tagline-swap').forEach(sw => {
+      sw.innerHTML = '';
+      T.swapWords.forEach((w, i) => {
+        const sp = document.createElement('span');
+        sp.className = 'tagline-word' + (i === 0 ? ' is-on' : '');
+        sp.textContent = w;
+        sw.appendChild(sp);
+      });
+    });
+  }
+  // nav labels
+  if (Array.isArray(T.nav)) {
+    [$$('.sidebar-nav a'), $$('.topbar-nav a')].forEach(links => {
+      links.forEach((a, i) => { if (T.nav[i]) setText(a.querySelector('.nav-inner') || a, T.nav[i]); });
+    });
+  }
+  // link labels
+  const setLink = (sel, i, val) => { const el = $$(sel)[i]; if (el && val) setText(el, val); };
+  setLink('.sidebar-word-link', 0, T.linkInstagram);
+  setLink('.sidebar-word-link', 1, T.linkResumeFull);
+  setLink('.hero-portrait-social a', 0, T.linkInstagram);
+  setLink('.hero-portrait-social a', 1, T.linkResume);
+  setLink('.hero-portrait-social a', 2, T.linkEmail);
+  setLink('.contact-mini-links a', 0, T.linkDm);
+  setLink('.contact-mini-links a', 1, T.linkResume);
+  setLink('.sidebar-social .social-text', 1, T.linkResume);
+  setLink('.sidebar-social .social-text', 2, T.linkEmail);
+  // profile image + caption
+  if (CV.profile?.image) {
+    ['.sidebar-photo', '.sidebar-photo-glitch', '.hero-display-portrait img'].forEach(sel => {
+      const img = $(sel); if (img) img.src = CV.profile.image;
+    });
+  }
+  if (CV.profile?.caption) {
+    const cap = $('.sidebar-photo-caption');
+    if (cap) cap.textContent = CV.profile.caption;
+  }
+
+  // stats
+  const statsBox = $('#cv-stats');
+  if (statsBox && Array.isArray(CV.stats)) {
+    statsBox.innerHTML = '';
+    CV.stats.forEach(st => {
+      const d = document.createElement('div');
+      d.className = 'skills-stat' + (st.marked ? ' skills-stat--marked' : '');
+      const num = document.createElement('span');
+      num.className = 'skills-stat-number';
+      num.dataset.count = st.value; num.dataset.suffix = st.suffix || '';
+      num.textContent = '۰' + (st.suffix || '');
+      const lab = document.createElement('span');
+      lab.className = 'skills-stat-label';
+      (st.label || []).forEach(line => {
+        const l = document.createElement('span');
+        l.className = 'skills-stat-label-line'; l.textContent = line;
+        lab.appendChild(l);
+      });
+      d.append(num, lab);
+      statsBox.appendChild(d);
+    });
+  }
+
+  // skills categories
+  const skillsBox = $('#cv-skills');
+  if (skillsBox && Array.isArray(CV.skills)) {
+    skillsBox.innerHTML = '';
+    CV.skills.forEach((cat, i) => {
+      const d = document.createElement('div');
+      d.className = `skills-category skills-category--${i + 1}`;
+      if (cat.title === 'وایب کدینگ') {
+        const note = document.createElement('p');
+        note.className = 'skills-category-note'; note.setAttribute('aria-hidden', 'true');
+        note.innerHTML = `<span class="skills-category-note-text">${escHtml((CV.texts && CV.texts.skillsNote) || 'همین سایت هم نمونه‌کاره!')}</span><img src="assets/arrow.png" class="skills-category-note-arrow" alt="" width="250" height="250" decoding="async"/>`;
+        d.appendChild(note);
+      }
+      const head = document.createElement('div');
+      head.className = 'skills-category-heading';
+      const idx = document.createElement('span');
+      idx.className = 'skills-category-index'; idx.textContent = fa(i + 1, 2);
+      const title = document.createElement('h3');
+      title.className = 'skills-category-title'; title.textContent = cat.title || '';
+      head.append(idx, title);
+      const tags = document.createElement('div');
+      tags.className = 'skills-category-tags';
+      (cat.tags || []).forEach(t => {
+        const tag = document.createElement('span');
+        tag.className = 'skills-category-tag'; tag.textContent = t;
+        tags.appendChild(tag);
+      });
+      d.append(head, tags);
+      skillsBox.appendChild(d);
+    });
+  }
+
+  // tools strip
+  const tools = $('#cv-tools');
+  if (tools && Array.isArray(CV.tools)) {
+    tools.innerHTML = '';
+    CV.tools.forEach((t, i) => {
+      if (i) tools.appendChild(Object.assign(document.createElement('i'), { textContent: '○' }));
+      tools.appendChild(document.createTextNode(t));
+    });
+  }
+
+  // credits (certs/courses + education + languages)
+  const line = (pre, bold, post) => {
+    const li = document.createElement('li');
+    if (pre) li.appendChild(document.createTextNode(pre));
+    if (bold) { const b = document.createElement('b'); b.textContent = bold; li.appendChild(b); }
+    if (post) li.appendChild(document.createTextNode(post));
+    return li;
+  };
+  const creditsBox = $('#cv-credits');
+  if (creditsBox) {
+    creditsBox.innerHTML = '';
+    (CV.credits || []).forEach(c => creditsBox.appendChild(line(c.pre || '', c.bold || '', c.post || '')));
+    (CV.education || []).forEach(e => creditsBox.appendChild(line(`${e.title || ''} — ${e.school || ''} (${e.years || ''})`, '', '')));
+    (CV.languages || []).forEach(l => creditsBox.appendChild(line(`زبان ${l.lang || ''} — ${l.level || ''}`, '', '')));
+  }
+
+  // projects
+  const projBox = $('#cv-projects');
+  if (projBox) {
+    projBox.innerHTML = '';
+    (CV.projects || []).forEach(c => projBox.appendChild(line(c.pre || '', c.bold || '', c.post || '')));
+  }
+
+  // jobs timeline
+  const jobsBox = $('#cv-jobs');
+  if (jobsBox && Array.isArray(CV.jobs)) {
+    jobsBox.innerHTML = '';
+    CV.jobs.forEach(j => {
+      const li = document.createElement('li');
+      li.className = 'journey-timeline-item';
+      const when = document.createElement('span');
+      when.className = 'journey-timeline-when'; when.textContent = j.when || '';
+      const role = document.createElement('h4');
+      role.className = 'journey-timeline-role'; role.textContent = j.role || '';
+      const where = document.createElement('p');
+      where.className = 'journey-timeline-where'; where.textContent = j.where || '';
+      const desc = document.createElement('p');
+      desc.className = 'journey-timeline-desc'; desc.textContent = j.desc || '';
+      li.append(when, role, where, desc);
+      jobsBox.appendChild(li);
+    });
+  }
+
+  // portfolio closing line from last stat
+  const closing = $('#cv-closing');
+  if (closing && Array.isArray(CV.stats) && CV.stats.length) {
+    const st = CV.stats[CV.stats.length - 1];
+    const lab = (st.label && st.label[0]) || '';
+    closing.textContent = `+${fa(st.value)}${st.suffix || ''} ${lab}`.trim();
+  }
+
+  // contact links
+  const c = CV.contact || {};
+  if (c.instagram) $$('a[href*="instagram.com/bumimreal"]').forEach(a => a.href = c.instagram);
+  if (c.resume) $$('a[href*="jobvision.ir/cv/"]').forEach(a => a.href = c.resume);
+  if (c.email) {
+    $$('a[href^="mailto:"]').forEach(a => a.href = 'mailto:' + c.email);
+    $$('[data-email]').forEach(b => b.dataset.email = c.email);
+    $$('.contact-email-text, .sidebar-email-text').forEach(el => el.textContent = c.email);
+  }
+}
+renderCV();
+
+/* ─── Supabase live refresh (if configured in CV data) ─── */
+function rebuildWorks() {
+  if (!works.track) return;
+  works.track.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  WORKS.forEach((w, i) => {
+    const a = document.createElement('a');
+    a.className = 'works-media';
+    a.href = w.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.setAttribute('aria-label', `${w.type} — ${w.client} (نمایش در اینستاگرام)`);
+    a.innerHTML = `
+      <img src="${w.src}" alt="${escHtml(w.type)} — ${escHtml(w.client)}" loading="lazy" decoding="async" draggable="false">
+      <span class="works-media-tag"><span class="works-media-dot"></span>${fa(i + 1, 2)}</span>
+      <span class="works-media-label"><span>${escHtml(w.type)} · ${escHtml(w.client)}</span><span class="works-media-views">▶ ${Number(w.views || 0).toLocaleString('en')}</span></span>`;
+    frag.appendChild(a);
+  });
+  works.track.appendChild(frag);
+  if ($('.works-counter-total')) $('.works-counter-total').textContent = fa(WORKS.length, 2);
+  $$('.works-media-dot', works.track).forEach((d, i) => d.style.animation = `dot-blink 1.1s ${i * 137}ms step-end infinite`);
+}
+async function refreshFromSupabase() {
+  const sb = CV.supabase || {};
+  if (!sb.url || !sb.anonKey || typeof fetch !== 'function') return;
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 3000);
+    const res = await fetch(`${sb.url.replace(/\/$/, '')}/rest/v1/cv_data?id=eq.1&select=data`, {
+      headers: { apikey: sb.anonKey, Authorization: `Bearer ${sb.anonKey}` },
+      signal: ctrl.signal,
+    });
+    clearTimeout(to);
+    if (!res.ok) return;
+    const rows = await res.json();
+    const remote = rows && rows[0] && rows[0].data;
+    if (!remote || typeof remote !== 'object') return;
+    const merged = {
+      ...window.CV_DATA_DEFAULTS, ...remote,
+      name:     { ...(window.CV_DATA_DEFAULTS.name     || {}), ...(remote.name     || {}) },
+      contact:  { ...(window.CV_DATA_DEFAULTS.contact  || {}), ...(remote.contact  || {}) },
+      texts:    { ...(window.CV_DATA_DEFAULTS.texts    || {}), ...(remote.texts    || {}) },
+      profile:  { ...(window.CV_DATA_DEFAULTS.profile  || {}), ...(remote.profile  || {}) },
+      supabase: { ...(window.CV_DATA_DEFAULTS.supabase || {}), ...(remote.supabase || {}) },
+    };
+    if (JSON.stringify(merged) === JSON.stringify(CV)) return; // already in sync
+    CV = merged; window.CV = CV;
+    WORKS = (CV.works && CV.works.length) ? CV.works : WORKS_FALLBACK;
+    GRID_SRC = WORKS.map(w => toGrid(w.src)).concat(['assets/work/grid/11-DNP3eAmser-.jpg']);
+    renderCV();
+    rebuildWorks();
+    // stats: show final values immediately (counters already ran)
+    $$('.skills-stat-number').forEach((el, i) => {
+      const st = (CV.stats || [])[i];
+      if (st) el.textContent = fa(st.value) + (st.suffix || '');
+    });
+    // re-reveal dynamically rendered blocks
+    $$('[data-reveal]').forEach(el => el.classList.add('is-in'));
+  } catch { /* offline / not configured — keep local data */ }
+}
+refreshFromSupabase();
 
 /* shared mouse */
 const mouse = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2 };
@@ -221,12 +544,12 @@ const sections = $$('[data-s]');
       const collapsed = document.body.classList.contains('sidebar-collapsed');
       btn.setAttribute('aria-expanded', !collapsed);
       btn.setAttribute('aria-label', collapsed ? 'باز کردن منو' : 'بستن منو');
-      label.textContent = collapsed ? 'منو' : 'بستن';
+      label.textContent = collapsed ? (CV.texts?.menuOpen || 'منو') : (CV.texts?.menuClose || 'بستن');
     } else {
       const open = menuEl.classList.contains('is-open');
       btn.setAttribute('aria-expanded', open);
       btn.setAttribute('aria-label', open ? 'بستن منو' : 'باز کردن منو');
-      label.textContent = open ? 'بستن' : 'منو';
+      label.textContent = open ? (CV.texts?.menuClose || 'بستن') : (CV.texts?.menuOpen || 'منو');
     }
   };
   btn.addEventListener('click', () => {
@@ -249,7 +572,7 @@ const wallCols = [];
 (function wall() {
   const wrap = $('.portfolio-wall'); if (!wrap) return;
   const NCOL = 4, PER = 4;
-  const srcs = GRID_SRC.map(s => s.replace('/grid/', '/wall/'));
+  const srcs = GRID_SRC.map(toWall);
   for (let c = 0; c < NCOL; c++) {
     const col = document.createElement('div');
     col.className = 'portfolio-wall-col';

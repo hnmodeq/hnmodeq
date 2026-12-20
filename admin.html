@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>پنل مدیریت رزومه — حسین مدق</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" type="image/png" href="assets/favicon.png"/>
+<link rel="stylesheet" href="admin.css"/>
+</head>
+<body>
+
+<header class="admin-topbar">
+  <div class="admin-brand">
+    <span class="admin-brand-mark" aria-hidden="true"></span>
+    <div>
+      <h1 class="admin-title">پنل مدیریت رزومه</h1>
+      <p class="admin-subtitle" id="admin-subtitle">حسین مدق — ویرایش مستقیم محتوای سایت</p>
+    </div>
+  </div>
+  <div class="admin-actions">
+    <span class="auth-pill" id="auth-pill">حالت محلی</span>
+    <button type="button" class="btn btn--primary" id="btn-save">ذخیره</button>
+    <a class="btn" href="index.html" target="_blank" rel="noopener">مشاهده سایت ↗</a>
+    <button type="button" class="btn" id="btn-export-json">خروجی JSON</button>
+    <button type="button" class="btn" id="btn-export-js">دانلود cv-data.js</button>
+    <button type="button" class="btn" id="btn-import">ورود JSON</button>
+    <input type="file" id="import-file" accept=".json,application/json" hidden />
+    <button type="button" class="btn btn--danger" id="btn-reset">بازنشانی</button>
+  </div>
+</header>
+
+<div class="admin-shell">
+  <aside class="admin-nav" aria-label="بخش‌های رزومه">
+    <div class="admin-progress">
+      <div class="admin-progress-ring" id="progress-ring"><span id="progress-pct">۰٪</span></div>
+      <p class="admin-progress-label">درصد تکمیل رزومه</p>
+    </div>
+    <nav id="admin-nav-list"></nav>
+    <div class="admin-help">
+      <p><b>نحوه‌ی کار:</b></p>
+      <p>۱. ویرایش کن و «ذخیره» بزن — سایت بلافاصله با تغییرات جدید دیده می‌شود.</p>
+      <p>۲. اگر وارد شده باشی، تغییرات روی ابر (Supabase) هم ذخیره می‌شود و سایت از همان‌جا می‌خواند.</p>
+      <p>۳. برای بکاپ استاتیک، «دانلود cv-data.js» بزن و فایل را در ریپو کامیت کن.</p>
+    </div>
+  </aside>
+
+  <div class="admin-auth" id="auth-slot"></div>
+  <main class="admin-main" id="admin-main"></main>
+</div>
+
+<!-- editor modal -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h2 class="modal-title" id="modal-title">ویرایش</h2>
+      <button type="button" class="modal-x" data-close aria-label="بستن">✕</button>
+    </div>
+    <form class="modal-form" id="modal-form"></form>
+    <div class="modal-foot">
+      <button type="button" class="btn btn--danger" id="modal-delete">حذف</button>
+      <span class="modal-foot-spacer"></span>
+      <button type="button" class="btn" data-close>انصراف</button>
+      <button type="submit" class="btn btn--primary" form="modal-form">ثبت</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="cv-data.js"></script>
+<script src="cv-private.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
