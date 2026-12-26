@@ -3,6 +3,8 @@ const { handleUpload } = require('@vercel/blob/client');
 const { spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 
 const OWNER = process.env.GALLERY_ADMIN_EMAIL || 'hnmodeq@gmail.com';
 const SUPABASE_URL = process.env.GALLERY_SUPABASE_URL || 'https://jspgikjakrqhvkgrkdku.supabase.co';
@@ -51,7 +53,14 @@ async function owner(req) {
   return user;
 }
 
-function binary() { return path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg'); }
+function binary() {
+  const source = path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg');
+  try { fs.accessSync(source, fs.constants.X_OK); return source; } catch {}
+  const target = path.join(os.tmpdir(), 'hnmodeq-gallery-ffmpeg');
+  if (!fs.existsSync(target)) fs.copyFileSync(source, target);
+  fs.chmodSync(target, 0o755);
+  return target;
+}
 function ffmpeg(url, fallback = false) {
   return new Promise((resolve, reject) => {
     const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-threads', '1', ...(fallback ? [] : ['-ss', '0.7']), '-i', url, ...(fallback ? ['-ss', '0'] : []), '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1'];
@@ -98,7 +107,7 @@ async function get(req, res) {
       const url = await generatedPoster(video);
       if (json) return reply(res, 200, { ok: true, url }, 'public, max-age=60');
       res.statusCode = 302; res.setHeader('Location', url); res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800'); return res.end();
-    } catch (error) { console.warn('gallery poster:', error.message); return reply(res, 404, { error: 'پیش‌نمایش این ویدیو موجود نیست.', code: 'POSTER_UNAVAILABLE', ...(json ? { detail: String(error.message || '').slice(0, 500) } : {}) }, 'public, max-age=300'); }
+    } catch (error) { console.warn('gallery poster:', error.message); return reply(res, json ? 200 : 404, { ...(json ? { ok: false } : {}), error: 'پیش‌نمایش این ویدیو موجود نیست.', code: 'POSTER_UNAVAILABLE', ...(json ? { detail: String(error.message || '').slice(0, 500) } : {}) }, 'public, max-age=300'); }
   }
   const refresh = req.query?.refresh === '1';
   const all = await inventory(refresh);
