@@ -54,7 +54,10 @@ async function owner(req) {
 }
 
 function binary() {
-  const source = path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg');
+  const candidates = [path.join(__dirname, '..', 'node_modules', '@ffmpeg-installer', 'linux-x64', 'ffmpeg'), path.join(process.cwd(), 'node_modules', '@ffmpeg-installer', 'linux-x64', 'ffmpeg')];
+  try { candidates.push(path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg')); } catch {}
+  const source = candidates.find(candidate => fs.existsSync(candidate));
+  if (!source) throw new Error('باینری پیش‌نمایش در استقرار موجود نیست.');
   try { fs.accessSync(source, fs.constants.X_OK); return source; } catch {}
   const target = path.join(os.tmpdir(), 'hnmodeq-gallery-ffmpeg');
   if (!fs.existsSync(target)) fs.copyFileSync(source, target);
