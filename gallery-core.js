@@ -12,11 +12,7 @@
     { id: 'ai', name: 'هوش مصنوعی', icon: 'spark', slug: 'ai' },
     { id: 'social', name: 'محتوای اجتماعی', icon: 'social', slug: 'social-media' }
   ];
-  const DEFAULT_SETTINGS = {
-    title: 'گالری ویدیوها', subtitle: 'از اولین فریم تا آخرین کات؛ اینجا کاری که دوستش دارم را می‌بینید.',
-    columns: 5, sort: 'featured', autoPreview: true, hoverPreview: true, showTitles: true, showCategories: true,
-    showDuration: true, showCounts: true, showSearch: true, showFeatured: true, autoplay: true, loop: false, muted: false
-  };
+  const DEFAULT_SETTINGS = { columns: 5, sort: 'featured', autoplay: true, loop: false, muted: false };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
