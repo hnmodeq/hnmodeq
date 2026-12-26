@@ -108,7 +108,27 @@ async function generatedPoster(video) {
   try { return await promise; } finally { posterPending.delete(key); }
 }
 
+function probeStream(url) {
+  return new Promise(resolve => {
+    let err = ''; let settled = false;
+    const done = () => { if (settled) return; settled = true; clearTimeout(timer); const lines = err.split('\n').map(v => v.trim()).filter(Boolean); resolve({ duration: (lines.find(v => v.startsWith('Duration:')) || '').replace(/^Duration:\s*/, ''), streams: lines.filter(v => /^Stream #\d+:\d+/.test(v)) }); };
+    const child = spawn(binary(), ['-hide_banner', '-nostdin', '-i', url], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} done(); }, 18000);
+    child.stderr.on('data', chunk => { if (err.length < 262144) err += chunk.toString(); });
+    child.stdout.on('data', () => {});
+    child.on('error', done); child.on('close', done);
+  });
+}
+
 async function get(req, res) {
+  if (req.query?.probe) {
+    const all = await inventory();
+    const key = String(req.query.probe);
+    const video = all.find(item => isVideo(item) && (item.pathname === key || item.url === key));
+    if (!video) return reply(res, 404, { error: 'ویدیو پیدا نشد.', code: 'NOT_FOUND' });
+    const info = await probeStream(video.url);
+    return reply(res, 200, { key: video.pathname, pathname: video.pathname, contentType: video.contentType || '', size: video.size, uploadedAt: video.uploadedAt, ...info }, 'no-store');
+  }
   const requested = req.query?.poster;
   if (requested) {
     const all = await inventory();
@@ -173,4 +193,4 @@ module.exports = async function handler(req, res) {
     return reply(res, Number(error.status) || 502, { error: error.status === 503 ? error.message : error.status === 401 || error.status === 403 || error.status === 400 ? error.message : 'ارتباط با Vercel Blob برقرار نشد؛ دوباره تلاش کنید.', code: error.code || 'GALLERY_ERROR' });
   }
 };
-module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner };
+module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream };

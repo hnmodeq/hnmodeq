@@ -37,7 +37,7 @@ test('all card aspects stay 9:16 regardless of legacy settings or metadata', () 
   assert.deepEqual(C.PATTERN, [9 / 16]);
   const merged = C.mergeVideos([{ ...videos[0], aspect: 'wide', width: 1920, height: 1080 }], { items: { 'motion-graphics/first.mp4': { aspect: 'square' } } });
   assert.equal(merged[0].aspect, 'portrait');
-  assert.equal(C.normalizeState({ settings: { hoverPreview: false } }).settings.autoPreview, true);
+  assert.equal(C.normalizeState({}).settings.autoplay, true); assert.equal(C.normalizeState({ settings: { columns: 9 } }).settings.columns, 9);
 });
 test('safe URLs, titles, durations and fallback poster URLs', () => {
   assert.equal(C.isHttpUrl('https://example.com/a.mp4'), true); assert.equal(C.isHttpUrl('javascript:alert(1)'), false); assert.equal(C.titleFromPath('folder/my_video.mp4'), 'My Video'); assert.equal(C.formatDuration(65), '1:05'); assert.equal(C.posterFor({ key: 'x/y.mp4', blob: true }), '/api/gallery?poster=x%2Fy.mp4'); assert.equal(C.esc('<x>'), '&lt;x&gt;');
@@ -62,6 +62,9 @@ test('gallery is the homepage and no hover play icon exists', () => {
   const js = fs.readFileSync(path.join(root, 'gallery.js'), 'utf8');
   assert.match(js, /grid\.addEventListener\('click'/);
   assert.match(js, /closest\('\.gallery-card'\)/);
+  // clean homepage: no hero/toolbar/meta/end chrome, no nav, no card overlays or in-card previews
+  for (const gone of ['gallery-hero', 'gallery-toolbar', 'gallery-meta', 'gallery-end', 'gallery-nav']) assert.equal(home.includes(gone), false, `index.html must not contain ${gone}`);
+  for (const gone of ['card-duration', 'card-badge', 'card-preview']) assert.equal(js.includes(gone), false, `gallery.js must not contain ${gone}`);
   // /gallery permanently redirects to / ; /home keeps the old portfolio
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   assert.ok(vercel.redirects.some(r => r.source === '/gallery' && r.destination === '/' && r.permanent === true));
