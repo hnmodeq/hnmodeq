@@ -14,13 +14,15 @@
   ];
   const DEFAULT_SETTINGS = {
     title: 'گالری ویدیوها', subtitle: 'از اولین فریم تا آخرین کات؛ اینجا کاری که دوستش دارم را می‌بینید.',
-    columns: 5, sort: 'featured', hoverPreview: true, showTitles: true, showCategories: true,
+    columns: 5, sort: 'featured', autoPreview: true, hoverPreview: true, showTitles: true, showCategories: true,
     showDuration: true, showCounts: true, showSearch: true, showFeatured: true, autoplay: true, loop: false, muted: false
   };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
-  const ASPECTS = { portrait: 0.75, tall: 0.62, square: 1, landscape: 1.35, wide: 1.65 };
-  const PATTERN = [0.76, 1, 0.83, 1.22, 0.92, 0.72, 1.08, 0.82, 1.25, 0.9, 0.76, 1.04];
+  const PORTRAIT_RATIO = 9 / 16;
+  // Keep legacy keys compatible; all gallery cards now share the same portrait ratio.
+  const ASPECTS = { portrait: PORTRAIT_RATIO, tall: PORTRAIT_RATIO, square: PORTRAIT_RATIO, landscape: PORTRAIT_RATIO, wide: PORTRAIT_RATIO };
+  const PATTERN = [PORTRAIT_RATIO];
   const ALIASES = {
     motion: ['motion', 'موشن', 'animation', 'animate', '2d', '3d', 'گرافیک'],
     editing: ['edit', 'ادیت', 'تدوین', 'montage', 'video-edit', 'cut'],
@@ -106,7 +108,7 @@
       const inferred = inferCategories(key, state.categories);
       map.set(key, {
         key, src: safe(item.url || item.src), pathname: safe(item.pathname || key), title: safe(item.title) || titleFromPath(key),
-        description: safe(item.description), categories: Array.isArray(item.categories) ? item.categories : inferred, featured: !!item.featured, hidden: !!item.hidden, aspect: safe(item.aspect, 'auto'), order: item.order ?? null, duration: Number(item.duration) || 0, width: item.width || 0, height: item.height || 0, demo: !!item.demo,
+        description: safe(item.description), categories: Array.isArray(item.categories) ? item.categories : inferred, featured: !!item.featured, hidden: !!item.hidden, aspect: 'portrait', order: item.order ?? null, duration: Number(item.duration) || 0, width: item.width || 0, height: item.height || 0, demo: !!item.demo,
         uploadedAt: item.uploadedAt || item.createdAt || '', size: item.size || 0, poster: safe(item.poster) || (match ? safe(match.url || match.src) : ''),
         blob: item.blob !== false && !item.demo, ...override, key
       });
@@ -115,10 +117,10 @@
     for (const [key, item] of Object.entries(state.items)) {
       if (!item || typeof item !== 'object' || !item.manual || (item.removed && !includeHidden) || map.has(key)) continue;
       if (!safe(item.src)) continue;
-      map.set(key, { key, title: titleFromPath(key), description: '', categories: [], featured: false, hidden: false, aspect: 'auto', order: null, duration: 0, uploadedAt: '', size: 0, poster: '', blob: false, ...item, key });
+      map.set(key, { key, title: titleFromPath(key), description: '', categories: [], featured: false, hidden: false, aspect: 'portrait', order: null, duration: 0, uploadedAt: '', size: 0, poster: '', blob: false, ...item, key });
     }
     return [...map.values()].filter(item => includeHidden || !item.hidden).map(item => ({
-      ...item, title: safe(item.title) || titleFromPath(item.key), categories: Array.isArray(item.categories) ? item.categories.filter(id => state.categories.some(c => c.id === id)) : []
+      ...item, title: safe(item.title) || titleFromPath(item.key), aspect: 'portrait', categories: Array.isArray(item.categories) ? item.categories.filter(id => state.categories.some(c => c.id === id)) : []
     }));
   }
 
@@ -149,11 +151,7 @@
     return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
-  function aspectFor(item, index = 0) {
-    if (ASPECTS[item.aspect]) return ASPECTS[item.aspect];
-    if (Number(item.width) > 0 && Number(item.height) > 0) return Math.max(0.68, Math.min(1.6, +item.width / +item.height));
-    return PATTERN[index % PATTERN.length];
-  }
+  function aspectFor() { return PORTRAIT_RATIO; }
 
   function posterFor(item) {
     if (safe(item.poster)) return item.poster;
@@ -165,5 +163,5 @@
   function uniqueId() { return globalThis.crypto?.randomUUID?.() || `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
   function isHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
 
-  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, safe, fa, esc, normalize, normalizeState, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
+  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
 });

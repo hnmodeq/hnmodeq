@@ -8,12 +8,12 @@ const { URL } = require('node:url');
 const root = path.resolve(__dirname, '..');
 const port = Number(process.env.PORT || 3000);
 const host = '0.0.0.0';
-const cache = path.join(root, '.cache', 'gallery-demo');
+const cache = path.join(root, '.cache', 'gallery-demo-portrait');
 const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.mp4':'video/mp4', '.webm':'video/webm' };
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(root, 'cv-data.js'), 'utf8'), context);
 const works = context.window.CV_DATA_DEFAULTS?.works || [];
-const demo = works.map((work, index) => ({ key: `demo-${index + 1}.mp4`, pathname: `demo-${index + 1}.mp4`, url: `/demo/${index + 1}.mp4`, src: `/demo/${index + 1}.mp4`, poster: `/${String(work.src || '').replace(/^\/+/, '').replace('/show/', '/grid/')}`, title: work.type || `ویدیو ${index + 1}`, description: work.client || '', uploadedAt: new Date(Date.UTC(2026, 11, 20 - index)).toISOString(), contentType: 'video/mp4', demo: true, categories: index < 4 ? ['motion'] : index < 8 ? ['editing'] : index === 10 ? ['color'] : ['social'], aspect: ['portrait','square','portrait','landscape','square','portrait','landscape','portrait','square','portrait','landscape'][index % 11], featured: [0, 3, 7].includes(index) }));
+const demo = works.map((work, index) => ({ key: `demo-${index + 1}.mp4`, pathname: `demo-${index + 1}.mp4`, url: `/demo/${index + 1}.mp4`, src: `/demo/${index + 1}.mp4`, poster: `/${String(work.src || '').replace(/^\/+/, '').replace('/show/', '/grid/')}`, title: work.type || `ویدیو ${index + 1}`, description: work.client || '', uploadedAt: new Date(Date.UTC(2026, 11, 20 - index)).toISOString(), contentType: 'video/mp4', demo: true, categories: index < 4 ? ['motion'] : index < 8 ? ['editing'] : index === 10 ? ['color'] : ['social'], aspect: 'portrait', featured: [0, 3, 7].includes(index) }));
 if (!demo.length) demo.push({ key: 'demo-1.mp4', pathname: 'demo-1.mp4', url: '/demo/1.mp4', poster: '/assets/work/grid/00-DSKQemBjAZJ.jpg', title: 'نمونه ویدیو', contentType: 'video/mp4', demo: true });
 
 function json(res, status, data) { res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store' }); res.end(JSON.stringify(data)); }
@@ -31,7 +31,7 @@ function demoVideo(index, req, res) {
   const input = path.join(root, String(work.src || '').replace(/^\/+/, '').replace('/show/', '/grid/'));
   const binary = path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg');
   const temporary = `${file}.tmp.mp4`;
-  const child = spawn(binary, ['-hide_banner','-loglevel','error','-nostdin','-loop','1','-i',input,'-t','3','-vf','scale=480:854:force_original_aspect_ratio=increase,crop=480:854','-r','24','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-y',temporary], { stdio:'ignore' });
+  const child = spawn(binary, ['-hide_banner','-loglevel','error','-nostdin','-loop','1','-i',input,'-t','3','-vf','scale=450:800:force_original_aspect_ratio=increase,crop=450:800','-r','24','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-y',temporary], { stdio:'ignore' });
   child.on('exit', code => { if (code === 0 && fs.existsSync(temporary)) { fs.renameSync(temporary, file); return send(); } json(res, 502, { error:'Demo video could not be generated' }); });
   child.on('error', () => json(res, 502, { error:'Demo video could not be generated' }));
 }
