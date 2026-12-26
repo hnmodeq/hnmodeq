@@ -7,33 +7,27 @@
   <meta name="description" content="A faithful recreation of thibautfoussard.com — creative developer portfolio with hnmodeq's videos." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 
-  <!-- ===== Preloader (0 -> 100, then curtain lift) ===== -->
+  <!-- ===== Preloader: minimal counter (source: a bare "100" element) ===== -->
   <div class="preloader" id="preloader" aria-hidden="true">
-    <div class="preloader-center">
-      <span class="preloader-slash">/</span>
-      <span class="preloader-word">THIBAUT&nbsp;FOUSSARD</span>
-    </div>
-    <div class="preloader-bottom">
-      <span class="preloader-label">Loading experience</span>
-      <span class="preloader-count"><span id="preloader-number">0</span><span class="preloader-pct">%</span></span>
-    </div>
-    <div class="preloader-bar"><span id="preloader-bar-fill"></span></div>
+    <span class="preloader-count" id="preloader-number">0</span>
   </div>
 
   <!-- ===== Custom cursor ===== -->
   <div class="cursor-dot" id="cursor-dot" aria-hidden="true"></div>
-  <div class="cursor-ring" id="cursor-ring" aria-hidden="true"><span id="cursor-label">PLAY</span></div>
+  <div class="cursor-ring" id="cursor-ring" aria-hidden="true"><span id="cursor-label">HOLD</span></div>
 
   <!-- ===== Film grain ===== -->
   <div class="grain" aria-hidden="true"></div>
 
   <!-- ===== Header ===== -->
+  <!-- source: "/" at ~2.4vw, meta columns aligned to the 8.3vw hero inset,
+       ABOUT alone at the top-right, underlined -->
   <header class="site-head" id="site-head">
     <a class="head-slash magnetic" href="#hero" aria-label="Back to top">/</a>
     <div class="head-meta" aria-hidden="true">
@@ -41,17 +35,16 @@
       <span>Portfolio<br />2026</span>
     </div>
     <nav class="head-nav">
-      <a class="head-link" href="/">hnmodeq.ir &#8599;</a>
       <button class="head-link head-about magnetic" id="about-open" type="button">About</button>
     </nav>
   </header>
 
+  <!-- ===== Fixed WebGL canvas (blurred twisted form, fades on scroll) ===== -->
+  <canvas id="gl" aria-hidden="true"></canvas>
+
   <main>
     <!-- ===== HERO ===== -->
     <section class="hero" id="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <canvas id="gl" aria-hidden="true"></canvas>
-
       <div class="hero-inner" id="hero-inner">
         <h1 class="hero-title" aria-label="Thibaut Foussard">
           <span class="line-mask"><span class="line" data-split>THIBAUT</span></span>
@@ -75,31 +68,21 @@
     </section>
 
     <!-- ===== WORKS ===== -->
+    <!-- source: a plain "Works" heading, then name-left / "YYYY | MM"-right
+         rows. No count, no hint, no index numbers, no file sizes, no rules. -->
     <section class="works" id="works">
-      <div class="works-head reveal">
-        <h2 class="works-title">Works<sup id="works-count">(106)</sup></h2>
-        <p class="works-hint">Hover to preview &mdash; click to play</p>
-      </div>
-
+      <h2 class="works-title reveal">Works</h2>
       <ul class="work-list" id="work-list"><!-- rows injected by main.js --></ul>
-
       <p class="works-empty" id="works-empty" hidden>Loading videos&hellip;</p>
     </section>
 
-    <!-- ===== FOOTER / CONTACT ===== -->
-    <footer class="contact" id="contact">
-      <p class="contact-kicker reveal">Have an idea?</p>
-      <a class="contact-mail reveal-line" href="mailto:thibaut.foussard@gmail.com">thibaut.foussard@gmail.com</a>
-      <div class="contact-socials reveal">
-        <a href="https://twitter.com/_Thibka" target="_blank" rel="noopener">Twitter</a>
-        <a href="https://www.threads.net/@thibka_" target="_blank" rel="noopener">Threads</a>
-        <a href="https://www.linkedin.com/in/thibaut-foussard/" target="_blank" rel="noopener">LinkedIn</a>
-        <a href="/">hnmodeq.ir &#8599;</a>
-      </div>
-      <p class="contact-note">
+    <!-- ===== FOOTER ===== -->
+    <footer class="site-foot">
+      <a href="/">hnmodeq.ir &#8599;</a>
+      <span>
         Recreation of <a href="https://thibautfoussard.com/" target="_blank" rel="noopener">thibautfoussard.com</a>
         &mdash; a study clone. Original &copy; Thibaut Foussard.
-      </p>
+      </span>
     </footer>
   </main>
 
@@ -116,7 +99,7 @@
     </div>
     <div class="about-grid">
       <div class="about-portrait">
-        <img src="https://thibautfoussard.com/images/portrait.jpg" alt="Portrait of Thibaut Foussard" loading="lazy" />
+        <img src="portrait.jpg" alt="Portrait of Thibaut Foussard" loading="lazy" />
       </div>
       <div class="about-body">
         <h2 class="about-title">About</h2>
@@ -157,6 +140,6 @@
     </div>
   </div>
 
-  <script src="main.js?v=6"></script>
+  <script src="main.js?v=13"></script>
 </body>
 </html>

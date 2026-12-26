@@ -24,7 +24,7 @@ const C = require('../gallery-core.js');
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`${base}/gallery`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' }); // gallery IS the homepage now
   await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.gallery-card').count(), 11);
   assert.equal(await page.locator('#gallery-empty').isVisible(), false);
@@ -56,7 +56,7 @@ const C = require('../gallery-core.js');
   await page.keyboard.press('Escape'); assert.equal(await page.locator('#video-dialog').isVisible(), false);
   await page.waitForFunction(() => !document.querySelector('.gallery-card .card-preview').paused, null, { timeout: 10000 });
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-desktop.png'), fullPage: true });
-  await page.goto(`${base}/gallery?video=demo-1.mp4`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#video-dialog[open]');
+  await page.goto(`${base}/?video=demo-1.mp4`, { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#video-dialog[open]');
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#video-dialog').open && !new URLSearchParams(location.search).has('video'));
   await page.setViewportSize({ width: 390, height: 844 }); await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');

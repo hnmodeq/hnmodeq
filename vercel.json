@@ -7,6 +7,8 @@
   "outputDirectory": ".",
   "cleanUrls": true,
   "redirects": [
+    { "source": "/gallery", "destination": "/", "permanent": true },
+    { "source": "/gallery/", "destination": "/", "permanent": true },
     { "source": "/gallery-new", "destination": "/gallery-new/", "permanent": true },
     { "source": "/new-gallery", "destination": "/gallery-new/", "permanent": true },
     { "source": "/new-gallery/", "destination": "/gallery-new/", "permanent": true }
