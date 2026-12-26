@@ -11,7 +11,7 @@
     "build:upload": "esbuild scripts/upload-client.js --bundle --minify --platform=browser --format=iife --outfile=gallery-upload.js"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22 <25"
   },
   "dependencies": {
     "@ffmpeg-installer/linux-x64": "4.1.0",
