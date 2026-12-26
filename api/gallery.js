@@ -92,11 +92,13 @@ async function get(req, res) {
     const video = all.find(item => isVideo(item) && (item.pathname === key || item.url === key));
     if (!video) return reply(res, 404, { error: 'ویدیو پیدا نشد.', code: 'NOT_FOUND' }, 'public, max-age=60');
     const matching = all.find(item => isImage(item) && samePoster(video, item));
-    if (matching) { res.statusCode = 302; res.setHeader('Location', matching.url); res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800'); return res.end(); }
+    const json = req.query?.json === '1';
+    if (matching) { if (json) return reply(res, 200, { ok: true, url: matching.url }, 'public, max-age=60'); res.statusCode = 302; res.setHeader('Location', matching.url); res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800'); return res.end(); }
     try {
       const url = await generatedPoster(video);
+      if (json) return reply(res, 200, { ok: true, url }, 'public, max-age=60');
       res.statusCode = 302; res.setHeader('Location', url); res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800'); return res.end();
-    } catch (error) { console.warn('gallery poster:', error.message); return reply(res, 404, { error: 'پیش‌نمایش این ویدیو موجود نیست.', code: 'POSTER_UNAVAILABLE' }, 'public, max-age=300'); }
+    } catch (error) { console.warn('gallery poster:', error.message); return reply(res, 404, { error: 'پیش‌نمایش این ویدیو موجود نیست.', code: 'POSTER_UNAVAILABLE', ...(json ? { detail: String(error.message || '').slice(0, 500) } : {}) }, 'public, max-age=300'); }
   }
   const refresh = req.query?.refresh === '1';
   const all = await inventory(refresh);

@@ -67,7 +67,8 @@
     try { title = decodeURIComponent(title); } catch { /* use original */ }
     title = title.replace(/[-_](?:[A-Za-z0-9]{8,16})$/, '').replace(/[_-]+/g, ' ').trim();
     title = title.replace(/\b[a-f0-9]{12,}\b/gi, '').replace(/\s+/g, ' ').trim();
-    if (!title || /^\d+$/.test(title)) return 'ویدیو بدون عنوان';
+    if (!title) return 'ویدیو بدون عنوان';
+    if (/^\d+$/.test(title)) return `ویدیو ${fa(title)}`;
     if (/^[a-z\d\s]+$/i.test(title)) return title.replace(/\b\w/g, char => char.toUpperCase());
     return title;
   }
