@@ -1,0 +1,36 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../gallery-core.js');
+const api = require('../api/gallery.js')._internals;
+
+const videos = [
+  { pathname: 'motion-graphics/first.mp4', url: 'https://example.com/first.mp4', contentType: 'video/mp4', uploadedAt: '2026-01-02' },
+  { pathname: 'editing/second.webm', url: 'https://example.com/second.webm', contentType: 'video/webm', uploadedAt: '2026-01-01' },
+  { pathname: 'motion-graphics/first.jpg', url: 'https://example.com/first.jpg', contentType: 'image/jpeg' },
+  { pathname: 'gallery/posters/unused.jpg', url: 'https://example.com/unused.jpg', contentType: 'image/jpeg' }
+];
+
+test('recognizes video and image files without treating posters as videos', () => {
+  assert.equal(C.isVideo(videos[0]), true); assert.equal(C.isVideo(videos[1]), true); assert.equal(C.isVideo(videos[2]), false); assert.equal(C.isImage(videos[2]), true); assert.equal(api.isVideo(videos[0]), true); assert.equal(api.isVideo(videos[2]), false);
+});
+test('merges 100+ videos, infers categories and matches posters', () => {
+  const inventory = Array.from({ length: 125 }, (_, index) => ({ pathname: `motion-graphics/video-${index}.mp4`, url: `https://example.com/${index}.mp4`, contentType: 'video/mp4' }));
+  const items = C.mergeVideos(inventory, { categories: C.DEFAULT_CATEGORIES, items: {} });
+  assert.equal(items.length, 125); assert.deepEqual(items[0].categories, ['motion']);
+  const merged = C.mergeVideos(videos, { categories: C.DEFAULT_CATEGORIES, items: {} }); assert.equal(merged.length, 2); assert.equal(merged[0].poster, 'https://example.com/first.jpg'); assert.deepEqual(merged[1].categories, ['editing']);
+});
+test('hidden and removed items are separate and admin can restore them', () => {
+  const state = { categories: C.DEFAULT_CATEGORIES, items: { 'motion-graphics/first.mp4': { hidden: true }, 'editing/second.webm': { removed: true } } };
+  assert.equal(C.mergeVideos(videos, state).length, 0); assert.equal(C.mergeVideos(videos, state, true).length, 2); assert.equal(C.mergeVideos(videos, state, true)[1].removed, true);
+});
+test('explicit empty categories stay empty and manual items can be added', () => {
+  const state = C.normalizeState({ categories: [], items: { manual: { manual: true, src: 'https://example.com/manual.mp4', title: 'Manual', categories: [] } } });
+  assert.deepEqual(state.categories, []); assert.equal(C.mergeVideos([], state)[0].title, 'Manual');
+});
+test('search, featured and sort are deterministic', () => {
+  const state = { categories: C.DEFAULT_CATEGORIES, items: { 'motion-graphics/first.mp4': { featured: true, title: 'آلفا' }, 'editing/second.webm': { title: 'بتا' } } };
+  const items = C.mergeVideos(videos, state); assert.equal(C.filterVideos(items, { category: 'featured' })[0].title, 'آلفا'); assert.equal(C.filterVideos(items, { query: 'بتا' })[0].title, 'بتا'); assert.equal(C.filterVideos(items, { sort: 'oldest' })[0].title, 'بتا');
+});
+test('safe URLs, titles, durations and fallback poster URLs', () => {
+  assert.equal(C.isHttpUrl('https://example.com/a.mp4'), true); assert.equal(C.isHttpUrl('javascript:alert(1)'), false); assert.equal(C.titleFromPath('folder/my_video.mp4'), 'My Video'); assert.equal(C.formatDuration(65), '1:05'); assert.equal(C.posterFor({ key: 'x/y.mp4', blob: true }), '/api/gallery?poster=x%2Fy.mp4'); assert.equal(C.esc('<x>'), '&lt;x&gt;');
+});

@@ -1,0 +1,149 @@
+const { list, del, put } = require('@vercel/blob');
+const { handleUpload } = require('@vercel/blob/client');
+const { spawn } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const path = require('node:path');
+
+const OWNER = process.env.GALLERY_ADMIN_EMAIL || 'hnmodeq@gmail.com';
+const SUPABASE_URL = process.env.GALLERY_SUPABASE_URL || 'https://jspgikjakrqhvkgrkdku.supabase.co';
+const SUPABASE_ANON = process.env.GALLERY_SUPABASE_ANON_KEY || 'sb_publishable_O1ICmFwK3f47Bdd9nvhrQQ_6yo8VolE';
+const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
+const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
+const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v', 'video/ogg', 'video/x-matroska', 'video/avi', 'video/mpeg', 'video/3gpp', 'application/octet-stream'];
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'];
+const token = () => process.env.HNMODEQ_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN || '';
+let inventoryCache = null;
+let cacheAt = 0;
+const posterCache = new Map();
+const posterPending = new Map();
+
+function reply(res, status, data, cache = 'no-store') { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', cache); res.end(JSON.stringify(data)); }
+function isVideo(item) { return !!item && !String(item.pathname || '').startsWith('gallery/posters/') && (/^video\//i.test(item.contentType || '') || VIDEO_EXT.test(item.pathname || item.url || '')); }
+function isImage(item) { return !!item && (/^image\//i.test(item.contentType || '') || IMAGE_EXT.test(item.pathname || item.url || '')); }
+function stem(value) { let name = String(value || '').split('?')[0].split('/').pop().replace(/\.[^.]+$/, ''); try { name = decodeURIComponent(name); } catch {} return name.replace(/[-_](?:[A-Za-z0-9]{8,16})$/, '').replace(/[_-]+/g, ' ').toLowerCase().trim(); }
+function samePoster(video, image) { const a = stem(video.pathname || video.url), b = stem(image.pathname || image.url); return a === b || b === `${a} poster` || b === `${a} thumbnail` || b === `${a} thumb`; }
+function blobStorePath(value) { return String(value || '').replace(/^\/+/, '').replace(/\/+/g, '/'); }
+
+async function inventory(force = false) {
+  if (!token()) { const err = new Error('توکن Vercel Blob تنظیم نشده است.'); err.code = 'BLOB_NOT_CONFIGURED'; err.status = 503; throw err; }
+  if (!force && inventoryCache && Date.now() - cacheAt < 30000) return inventoryCache;
+  const all = [];
+  let cursor;
+  let pages = 0;
+  do {
+    const result = await list({ token: token(), limit: 1000, ...(cursor ? { cursor } : {}) });
+    all.push(...result.blobs);
+    cursor = result.hasMore ? result.cursor : null;
+    if (++pages > 50) { const err = new Error('تعداد صفحات فضای Blob از حد مجاز گذشت.'); err.status = 502; throw err; }
+  } while (cursor);
+  inventoryCache = all; cacheAt = Date.now();
+  return all;
+}
+
+async function owner(req) {
+  const authorization = req.headers.authorization || '';
+  if (!/^Bearer\s+\S+$/i.test(authorization)) { const error = new Error('برای این کار ابتدا وارد حساب مالک شوید.'); error.status = 401; throw error; }
+  const bearer = authorization.replace(/^Bearer\s+/i, '');
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(12000) });
+  if (!response.ok) { const error = new Error('نشست شما معتبر نیست؛ دوباره وارد شوید.'); error.status = 401; throw error; }
+  const user = await response.json();
+  if (String(user.email || '').toLowerCase() !== OWNER.toLowerCase()) { const error = new Error('فقط حساب مالک سایت اجازه این کار را دارد.'); error.status = 403; throw error; }
+  return user;
+}
+
+function binary() { return path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg'); }
+function ffmpeg(url, fallback = false) {
+  return new Promise((resolve, reject) => {
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-threads', '1', ...(fallback ? [] : ['-ss', '0.7']), '-i', url, ...(fallback ? ['-ss', '0'] : []), '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', '-f', 'image2pipe', '-vcodec', 'mjpeg', 'pipe:1'];
+    const child = spawn(binary(), args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const chunks = []; let errors = ''; let size = 0; let settled = false;
+    const timeout = setTimeout(() => { if (!settled) { settled = true; child.kill('SIGKILL'); reject(new Error('ساخت پیش‌نمایش زمان‌بر شد.')); } }, 22000);
+    child.stdout.on('data', chunk => { size += chunk.length; if (size <= 3 * 1024 * 1024) chunks.push(chunk); else child.kill('SIGKILL'); });
+    child.stderr.on('data', chunk => { if (errors.length < 3000) errors += chunk.toString(); });
+    child.on('error', error => { if (!settled) { settled = true; clearTimeout(timeout); reject(error); } });
+    child.on('close', code => { if (settled) return; settled = true; clearTimeout(timeout); if (code === 0 && size) resolve(Buffer.concat(chunks)); else reject(new Error(errors || 'پیش‌نمایش قابل ساخت نبود.')); });
+  });
+}
+
+async function generatedPoster(video) {
+  const key = video.pathname || video.url;
+  if (posterCache.has(key)) return posterCache.get(key);
+  if (posterPending.has(key)) return posterPending.get(key);
+  const promise = (async () => {
+    const existing = (await inventory()).find(item => isImage(item) && (item.pathname === `gallery/posters/${createHash('sha256').update(key).digest('hex')}.jpg` || samePoster(video, item)));
+    if (existing) { posterCache.set(key, existing.url); return existing.url; }
+    let data;
+    try { data = await ffmpeg(video.url); } catch { data = await ffmpeg(video.url, true); }
+    if (!data || data.length < 100) throw new Error('فایل پیش‌نمایش خالی بود.');
+    const pathname = `gallery/posters/${createHash('sha256').update(key).digest('hex')}.jpg`;
+    const saved = await put(pathname, data, { access: 'public', token: token(), contentType: 'image/jpeg', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 31536000 });
+    posterCache.set(key, saved.url); inventoryCache = null;
+    return saved.url;
+  })();
+  posterPending.set(key, promise);
+  try { return await promise; } finally { posterPending.delete(key); }
+}
+
+async function get(req, res) {
+  const requested = req.query?.poster;
+  if (requested) {
+    const all = await inventory();
+    const key = String(requested);
+    const video = all.find(item => isVideo(item) && (item.pathname === key || item.url === key));
+    if (!video) return reply(res, 404, { error: 'ویدیو پیدا نشد.', code: 'NOT_FOUND' }, 'public, max-age=60');
+    const matching = all.find(item => isImage(item) && samePoster(video, item));
+    if (matching) { res.statusCode = 302; res.setHeader('Location', matching.url); res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800'); return res.end(); }
+    try {
+      const url = await generatedPoster(video);
+      res.statusCode = 302; res.setHeader('Location', url); res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800'); return res.end();
+    } catch (error) { console.warn('gallery poster:', error.message); return reply(res, 404, { error: 'پیش‌نمایش این ویدیو موجود نیست.', code: 'POSTER_UNAVAILABLE' }, 'public, max-age=300'); }
+  }
+  const refresh = req.query?.refresh === '1';
+  const all = await inventory(refresh);
+  const videos = all.filter(isVideo).map(item => ({ key: item.pathname, pathname: item.pathname, url: item.url, size: item.size, contentType: item.contentType, uploadedAt: item.uploadedAt }));
+  const images = all.filter(isImage).map(item => ({ pathname: item.pathname, url: item.url, contentType: item.contentType }));
+  const posters = {};
+  for (const video of videos) { const match = images.find(image => samePoster(video, image) || image.pathname === `gallery/posters/${createHash('sha256').update(video.pathname).digest('hex')}.jpg`); if (match) posters[video.pathname] = match.url; }
+  const matchingImages = images.filter(image => Object.values(posters).includes(image.url));
+  return reply(res, 200, { videos: [...videos, ...matchingImages], posters, total: videos.length, source: 'blob' }, refresh ? 'no-store' : 'public, s-maxage=30, stale-while-revalidate=120');
+}
+
+async function post(req, res) {
+  if (req.body?.action === 'delete') {
+    await owner(req);
+    const key = String(req.body.key || '');
+    if (!key) return reply(res, 400, { error: 'شناسه ویدیو لازم است.' });
+    const all = await inventory(true);
+    const video = all.find(item => isVideo(item) && (item.pathname === key || item.url === key));
+    if (!video) return reply(res, 404, { error: 'این ویدیو در فضای Blob پیدا نشد.' });
+    await del(video.url, { token: token() });
+    inventoryCache = null; posterCache.delete(key);
+    return reply(res, 200, { ok: true });
+  }
+  if (req.body?.type === 'blob.generate-client-token') {
+    await owner(req);
+    if (!token()) return reply(res, 503, { error: 'توکن Vercel Blob تنظیم نشده است.', code: 'BLOB_NOT_CONFIGURED' });
+    const result = await handleUpload({ token: token(), request: req, body: req.body, onBeforeGenerateToken: async pathname => {
+      const clean = blobStorePath(pathname);
+      const isPoster = clean.startsWith('gallery/posters/') && IMAGE_EXT.test(clean);
+      const isVideoPath = clean.startsWith('gallery/videos/') && VIDEO_EXT.test(clean);
+      if ((!isPoster && !isVideoPath) || clean.includes('..')) throw new Error('فقط ویدیو یا تصویر در مسیر گالری مجاز است.');
+      return { allowedContentTypes: isPoster ? IMAGE_TYPES : VIDEO_TYPES, maximumSizeInBytes: isPoster ? 10 * 1024 * 1024 : 1024 * 1024 * 1024, addRandomSuffix: true, allowOverwrite: false, cacheControlMaxAge: 31536000 };
+    } });
+    inventoryCache = null;
+    return reply(res, 200, result);
+  }
+  return reply(res, 400, { error: 'درخواست نامعتبر است.' });
+}
+
+module.exports = async function handler(req, res) {
+  try {
+    if (req.method === 'GET' || req.method === 'HEAD') return await get(req, res);
+    if (req.method === 'POST') return await post(req, res);
+    res.setHeader('Allow', 'GET, HEAD, POST'); return reply(res, 405, { error: 'این روش پشتیبانی نمی‌شود.' });
+  } catch (error) {
+    console.error('gallery API:', error.message || error);
+    return reply(res, Number(error.status) || 502, { error: error.status === 503 ? error.message : error.status === 401 || error.status === 403 || error.status === 400 ? error.message : 'ارتباط با Vercel Blob برقرار نشد؛ دوباره تلاش کنید.', code: error.code || 'GALLERY_ERROR' });
+  }
+};
+module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner };

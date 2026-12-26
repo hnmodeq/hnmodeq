@@ -1,0 +1,54 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawn } = require('node:child_process');
+const { URL } = require('node:url');
+
+const root = path.resolve(__dirname, '..');
+const port = Number(process.env.PORT || 3000);
+const host = '0.0.0.0';
+const cache = path.join(root, '.cache', 'gallery-demo');
+const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.mp4':'video/mp4', '.webm':'video/webm' };
+const context = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(root, 'cv-data.js'), 'utf8'), context);
+const works = context.window.CV_DATA_DEFAULTS?.works || [];
+const demo = works.map((work, index) => ({ key: `demo-${index + 1}.mp4`, pathname: `demo-${index + 1}.mp4`, url: `/demo/${index + 1}.mp4`, src: `/demo/${index + 1}.mp4`, poster: `/${String(work.src || '').replace(/^\/+/, '').replace('/show/', '/grid/')}`, title: work.type || `ویدیو ${index + 1}`, description: work.client || '', uploadedAt: new Date(Date.UTC(2026, 11, 20 - index)).toISOString(), contentType: 'video/mp4', demo: true, categories: index < 4 ? ['motion'] : index < 8 ? ['editing'] : index === 10 ? ['color'] : ['social'], aspect: ['portrait','square','portrait','landscape','square','portrait','landscape','portrait','square','portrait','landscape'][index % 11], featured: [0, 3, 7].includes(index) }));
+if (!demo.length) demo.push({ key: 'demo-1.mp4', pathname: 'demo-1.mp4', url: '/demo/1.mp4', poster: '/assets/work/grid/00-DSKQemBjAZJ.jpg', title: 'نمونه ویدیو', contentType: 'video/mp4', demo: true });
+
+function json(res, status, data) { res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store' }); res.end(JSON.stringify(data)); }
+function safe(file) { const resolved = path.resolve(root, `.${file}`); return resolved.startsWith(root + path.sep) || resolved === root ? resolved : null; }
+async function body(req) { if (req.method !== 'POST') return null; let text = ''; for await (const chunk of req) { text += chunk; if (text.length > 2 * 1024 * 1024) throw new Error('Request too large'); } try { return JSON.parse(text || '{}'); } catch { return {}; } }
+function serve(file, req, res) {
+  const resolved = safe(file); if (!resolved) return json(res, 403, { error:'Forbidden' });
+  fs.stat(resolved, (error, stat) => { if (error || !stat.isFile()) return json(res, 404, { error:'Not found' }); const ext = path.extname(resolved); const headers = { 'Content-Type':mime[ext] || 'application/octet-stream', 'Accept-Ranges':'bytes', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=300' }; const range = req.headers.range; if (range) { const match = /^bytes=(\d+)-(\d*)$/.exec(range); if (match) { const start = Number(match[1]), end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1; if (start > end || start >= stat.size) { res.writeHead(416, { 'Content-Range':`bytes */${stat.size}` }); return res.end(); } headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`; headers['Content-Length'] = end - start + 1; res.writeHead(206, headers); return fs.createReadStream(resolved, { start, end }).pipe(res); } } headers['Content-Length'] = stat.size; res.writeHead(200, headers); if (req.method === 'HEAD') return res.end(); fs.createReadStream(resolved).pipe(res); });
+}
+function demoVideo(index, req, res) {
+  const work = works[index - 1]; if (!work) return json(res, 404, { error:'Not found' });
+  fs.mkdirSync(cache, { recursive: true }); const file = path.join(cache, `${index}.mp4`);
+  const send = () => serve(file.replace(root, ''), req, res);
+  if (fs.existsSync(file)) return send();
+  const input = path.join(root, String(work.src || '').replace(/^\/+/, '').replace('/show/', '/grid/'));
+  const binary = path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg');
+  const temporary = `${file}.tmp.mp4`;
+  const child = spawn(binary, ['-hide_banner','-loglevel','error','-nostdin','-loop','1','-i',input,'-t','3','-vf','scale=480:854:force_original_aspect_ratio=increase,crop=480:854','-r','24','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-y',temporary], { stdio:'ignore' });
+  child.on('exit', code => { if (code === 0 && fs.existsSync(temporary)) { fs.renameSync(temporary, file); return send(); } json(res, 502, { error:'Demo video could not be generated' }); });
+  child.on('error', () => json(res, 502, { error:'Demo video could not be generated' }));
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`); const pathname = decodeURIComponent(url.pathname);
+  if (pathname === '/api/gallery') {
+    if (process.env.HNMODEQ_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN) { const handler = require('../api/gallery.js'); req.query = Object.fromEntries(url.searchParams); req.body = await body(req); res.status = code => { res.statusCode = code; return res; }; res.json = data => json(res, res.statusCode || 200, data); return handler(req, res); }
+    if (req.method === 'GET') { if (url.searchParams.has('poster')) { const item = demo.find(value => value.key === url.searchParams.get('poster')); if (item) { res.writeHead(302, { Location:item.poster }); return res.end(); } return json(res, 404, { error:'Not found' }); } return json(res, 200, { videos:demo, total:demo.length, source:'demo', demo:true }); }
+    return json(res, 503, { error:'برای آپلود یا حذف از Blob در محیط محلی، توکن Vercel Blob لازم است.', code:'BLOB_NOT_CONFIGURED' });
+  }
+  if (/^\/demo\/\d+\.mp4$/.test(pathname)) return demoVideo(Number(pathname.match(/\d+/)[0]), req, res);
+  if (pathname === '/gallery' || pathname === '/gallery/') return serve('/gallery.html', req, res);
+  if (pathname === '/gallery-admin' || pathname === '/gallery-admin/') return serve('/gallery-admin.html', req, res);
+  if (pathname === '/admin') return serve('/admin.html', req, res);
+  if (pathname === '/' || pathname === '/index') return serve('/index.html', req, res);
+  if (pathname.startsWith('/.')) return json(res, 404, { error:'Not found' });
+  return serve(pathname, req, res);
+});
+server.listen(port, host, () => console.log(`Gallery available at http://${host}:${port}/gallery`));
