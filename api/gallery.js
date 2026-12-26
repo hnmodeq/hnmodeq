@@ -89,6 +89,19 @@ function ffmpeg(url, fallback = false) {
   });
 }
 
+function transcodeToH264(url, tmp) {
+  return new Promise((resolve, reject) => {
+    const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-threads', '2', '-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', '-f', 'mp4', '-y', tmp];
+    const child = spawn(binary(), args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = ''; let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; try { child.kill('SIGKILL'); } catch {} reject(new Error('بهینه‌سازی زمان‌بر شد (حد مجاز سرور). دوباره تلاش کنید.')); } }, 54000);
+    child.stderr.on('data', chunk => { if (err.length < 3000) err += chunk.toString(); });
+    child.on('error', error => { if (!settled) { settled = true; clearTimeout(timer); reject(error); } });
+    child.on('close', code => { if (settled) return; settled = true; clearTimeout(timer); if (code === 0) resolve(); else reject(new Error(err || 'تبدیل ویدیو ناموفق بود.')); });
+  });
+}
+function videoCodecOf(info) { const line = (info.streams || []).find(v => /Video:/.test(v)) || ''; const m = line.match(/Video:\s*([a-z0-9]+)/i); return m ? m[1].toLowerCase() : ''; }
+
 async function generatedPoster(video) {
   const key = video.pathname || video.url;
   if (posterCache.has(key)) return posterCache.get(key);
@@ -111,7 +124,7 @@ async function generatedPoster(video) {
 function probeStream(url) {
   return new Promise(resolve => {
     let err = ''; let settled = false;
-    const done = () => { if (settled) return; settled = true; clearTimeout(timer); const lines = err.split('\n').map(v => v.trim()).filter(Boolean); resolve({ duration: (lines.find(v => v.startsWith('Duration:')) || '').replace(/^Duration:\s*/, ''), streams: lines.filter(v => /^Stream #\d+:\d+/.test(v)) }); };
+    const done = () => { if (settled) return; settled = true; clearTimeout(timer); const lines = err.split('\n').map(v => v.trim()).filter(Boolean); resolve({ duration: (lines.find(v => v.startsWith('Duration:')) || '').replace(/^Duration:\s*/, '').split(',')[0], streams: lines.filter(v => /^Stream #\d+:\d+/.test(v)) }); };
     const child = spawn(binary(), ['-hide_banner', '-nostdin', '-i', url], { stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} done(); }, 18000);
     child.stderr.on('data', chunk => { if (err.length < 262144) err += chunk.toString(); });
@@ -155,6 +168,25 @@ async function get(req, res) {
 }
 
 async function post(req, res) {
+  if (req.body?.action === 'transcode') {
+    await owner(req);
+    const key = String(req.body.key || '');
+    if (!key) return reply(res, 400, { error: 'شناسه ویدیو لازم است.' });
+    const all = await inventory(true);
+    const video = all.find(item => isVideo(item) && (item.pathname === key || item.url === key));
+    if (!video) return reply(res, 404, { error: 'این ویدیو در فضای Blob پیدا نشد.' });
+    const info = await probeStream(video.url);
+    const codec = videoCodecOf(info);
+    if (codec === 'h264') return reply(res, 200, { ok: true, skipped: true, key: video.pathname });
+    const tmp = path.join(os.tmpdir(), `hnmodeq-transcode-${Date.now()}.mp4`);
+    try {
+      await transcodeToH264(video.url, tmp);
+      const data = fs.readFileSync(tmp);
+      const saved = await put(video.pathname, data, { access: 'public', token: token(), contentType: 'video/mp4', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+      inventoryCache = null; posterCache.delete(video.pathname);
+      return reply(res, 200, { ok: true, key: video.pathname, url: saved.url, from: codec || 'unknown', size: data.length });
+    } finally { try { fs.unlinkSync(tmp); } catch {} }
+  }
   if (req.body?.action === 'delete') {
     await owner(req);
     const key = String(req.body.key || '');
@@ -193,4 +225,4 @@ module.exports = async function handler(req, res) {
     return reply(res, Number(error.status) || 502, { error: error.status === 503 ? error.message : error.status === 401 || error.status === 403 || error.status === 400 ? error.message : 'ارتباط با Vercel Blob برقرار نشد؛ دوباره تلاش کنید.', code: error.code || 'GALLERY_ERROR' });
   }
 };
-module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream };
+module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream, transcodeToH264, videoCodecOf };

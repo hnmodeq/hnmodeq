@@ -69,3 +69,13 @@ test('gallery is the homepage and no hover play icon exists', () => {
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   assert.ok(vercel.redirects.some(r => r.source === '/gallery' && r.destination === '/' && r.permanent === true));
 });
+
+test('api exposes codec probe and HEVC-to-H264 transcode', () => {
+  assert.equal(typeof api.probeStream, 'function');
+  assert.equal(typeof api.transcodeToH264, 'function');
+  const src = fs.readFileSync(path.join(root, 'api/gallery.js'), 'utf8');
+  assert.match(src, /action === 'transcode'/);
+  assert.match(src, /libx264/);
+  const data = fs.readFileSync(path.join(root, 'gallery-data.js'), 'utf8');
+  assert.match(data, /transcodeBlob/);
+});

@@ -126,5 +126,13 @@
     if (!response.ok) throw new Error(value.error || 'حذف فایل انجام نشد.');
     return value;
   }
-  root.GalleryData = { OWNER, SUPABASE_URL, SUPABASE_ANON, session, setSession, sessionFrom, activeSession, login, signup, logout, isOwner, loadState, saveState, inventory, deleteBlob, cachedState };
+  async function transcodeBlob(key) {
+    const current = await activeSession();
+    if (!isOwner(current)) throw new Error('فقط حساب مالک سایت اجازه بهینه‌سازی فایل را دارد.');
+    const response = await fetch('/api/gallery', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${current.access_token}` }, body: JSON.stringify({ action: 'transcode', key }) });
+    const value = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(value.error || 'بهینه‌سازی انجام نشد.');
+    return value;
+  }
+  root.GalleryData = { OWNER, SUPABASE_URL, SUPABASE_ANON, session, setSession, sessionFrom, activeSession, login, signup, logout, isOwner, loadState, saveState, inventory, deleteBlob, transcodeBlob, cachedState };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

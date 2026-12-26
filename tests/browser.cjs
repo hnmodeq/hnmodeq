@@ -70,6 +70,7 @@ const C = require('../gallery-core.js');
   assert.equal(await admin.locator('#login-panel').isVisible(), true);
   await admin.locator('#login-email').fill('hnmodeq@gmail.com'); await admin.locator('#login-password').fill('test-password'); await admin.locator('#login-form button[type=submit]').click();
   await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('.admin-video');
+  assert.equal(await admin.locator('#transcode-all').count(), 1);
   assert.equal(await admin.locator('.admin-video').count(), 11);
   assert.equal(await admin.locator('[data-tab=categories]').count(), 0);
   await admin.locator('[data-tab=videos]').click(); await admin.locator('.admin-video').first().locator('[data-toggle]').click(); await admin.waitForFunction(() => document.querySelector('.admin-video .status').textContent === 'مخفی');
