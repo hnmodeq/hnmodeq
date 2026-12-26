@@ -3,124 +3,160 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Thibaut Foussard — Creative Developer (clone)</title>
-  <meta name="description" content="A faithful static recreation of thibautfoussard.com — creative developer portfolio." />
+  <title>Thibaut Foussard — Creative Developer</title>
+  <meta name="description" content="A faithful recreation of thibautfoussard.com — creative developer portfolio with hnmodeq's videos." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=5" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-  <!-- Animated background (lightweight creative-dev homage) -->
-  <canvas id="bg-canvas" aria-hidden="true"></canvas>
 
-  <!-- Top bar -->
-  <header class="topbar">
-    <a href="#hero" class="brand">TF<span class="dot">.</span></a>
-    <nav class="nav">
-      <a href="#works">Works</a>
-      <a href="#about">About</a>
-      <a href="#contact">Contact</a>
-      <a href="/">hnmodeq.ir &#8599;</a>
+  <!-- ===== Preloader (0 -> 100, then curtain lift) ===== -->
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="preloader-center">
+      <span class="preloader-slash">/</span>
+      <span class="preloader-word">THIBAUT&nbsp;FOUSSARD</span>
+    </div>
+    <div class="preloader-bottom">
+      <span class="preloader-label">Loading experience</span>
+      <span class="preloader-count"><span id="preloader-number">0</span><span class="preloader-pct">%</span></span>
+    </div>
+    <div class="preloader-bar"><span id="preloader-bar-fill"></span></div>
+  </div>
+
+  <!-- ===== Custom cursor ===== -->
+  <div class="cursor-dot" id="cursor-dot" aria-hidden="true"></div>
+  <div class="cursor-ring" id="cursor-ring" aria-hidden="true"><span id="cursor-label">PLAY</span></div>
+
+  <!-- ===== Film grain ===== -->
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ===== Header ===== -->
+  <header class="site-head" id="site-head">
+    <a class="head-slash magnetic" href="#hero" aria-label="Back to top">/</a>
+    <div class="head-meta" aria-hidden="true">
+      <span>Creative<br />Developer</span>
+      <span>Portfolio<br />2026</span>
+    </div>
+    <nav class="head-nav">
+      <a class="head-link" href="/">hnmodeq.ir &#8599;</a>
+      <button class="head-link head-about magnetic" id="about-open" type="button">About</button>
     </nav>
   </header>
 
   <main>
-    <!-- HERO -->
-    <section id="hero" class="hero">
-      <p class="hero-kicker">Creative Developer</p>
-      <h1 class="hero-title">
-        <span>THIBAUT</span>
-        <span class="hero-title--alt">FOUSSARD</span>
-      </h1>
-      <p class="hero-text">
-        I'm a creative developer, passionate about crafting inspiring digital
-        experiences. With a unique fusion of technology and design, I create
-        elegant and engaging projects that captivate audiences and leave a
-        lasting impression. I will bring your digital dreams to life.
-      </p>
-      <a href="#works" class="scroll-cue" aria-label="Scroll down">
-        <span>Scroll down</span>
-        <span class="scroll-line"></span>
-      </a>
-    </section>
+    <!-- ===== HERO ===== -->
+    <section class="hero" id="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <canvas id="gl" aria-hidden="true"></canvas>
 
-    <!-- WORKS — video slider -->
-    <section id="works" class="works">
-      <div class="works-head">
-        <h2 class="section-title">Works</h2>
-        <div class="slider-nav">
-          <button class="slider-btn" id="prev" aria-label="Previous work">&#8592;</button>
-          <button class="slider-btn" id="next" aria-label="Next work">&#8594;</button>
-        </div>
+      <div class="hero-inner" id="hero-inner">
+        <h1 class="hero-title" aria-label="Thibaut Foussard">
+          <span class="line-mask"><span class="line" data-split>THIBAUT</span></span>
+          <span class="line-mask"><span class="line" data-split>FOUSSARD</span></span>
+        </h1>
+        <p class="hero-text" data-intro>
+          I'm a creative developer, passionate about crafting inspiring digital
+          experiences. With a unique fusion of technology and design, I create
+          elegant and engaging projects that captivate audiences and leave a
+          lasting impression. I will bring your digital dreams to life.
+        </p>
       </div>
 
-      <div class="slider-viewport" id="viewport">
-        <ul class="slider-track" id="works-track"><!-- slides injected by main.js --></ul>
-      </div>
+      <button class="scroll-cue" id="scroll-cue" type="button" data-intro aria-label="Scroll down to works">
+        <span data-split>Scroll down</span>
+      </button>
 
-      <div class="slider-progress">
-        <span id="slider-index">-- / --</span>
-        <span class="slider-hint">drag &middot; scroll &middot; click a video to play</span>
+      <div class="scroll-progress" aria-hidden="true">
+        <span class="scroll-progress-dot" id="scroll-progress-dot"></span>
       </div>
     </section>
 
-    <!-- ABOUT -->
-    <section id="about" class="about">
-      <h2 class="section-title">About</h2>
-      <div class="about-grid">
-        <div class="about-portrait">
-          <img
-            src="https://thibautfoussard.com/images/portrait.jpg"
-            alt="Portrait of Thibaut Foussard"
-            loading="lazy"
-          />
-        </div>
-        <div class="about-body">
-          <p>
-            I'm a french javascript enthusiast.
-          </p>
-          <p>
-            I love experimenting with lights, colors and maths. I mainly work
-            with Three.js and Blender, but also Photoshop, Figma, Vite and a lot
-            of self-made tools!
-          </p>
-          <div class="about-links">
-            <a href="mailto:thibaut.foussard@gmail.com">thibaut.foussard@gmail.com</a>
-            <a href="https://twitter.com/_Thibka" target="_blank" rel="noopener">twitter</a>
-            <a href="https://www.threads.net/@thibka_" target="_blank" rel="noopener">threads</a>
-            <a href="https://www.linkedin.com/in/thibaut-foussard/" target="_blank" rel="noopener">linkedin</a>
-          </div>
-        </div>
+    <!-- ===== WORKS ===== -->
+    <section class="works" id="works">
+      <div class="works-head reveal">
+        <h2 class="works-title">Works<sup id="works-count">(106)</sup></h2>
+        <p class="works-hint">Hover to preview &mdash; click to play</p>
       </div>
+
+      <ul class="work-list" id="work-list"><!-- rows injected by main.js --></ul>
+
+      <p class="works-empty" id="works-empty" hidden>Loading videos&hellip;</p>
     </section>
 
-    <!-- CONTACT / FOOTER -->
-    <footer id="contact" class="contact">
-      <h2 class="contact-title">Let's build something.</h2>
-      <a class="contact-mail" href="mailto:thibaut.foussard@gmail.com">thibaut.foussard@gmail.com</a>
-      <div class="contact-socials">
+    <!-- ===== FOOTER / CONTACT ===== -->
+    <footer class="contact" id="contact">
+      <p class="contact-kicker reveal">Have an idea?</p>
+      <a class="contact-mail reveal-line" href="mailto:thibaut.foussard@gmail.com">thibaut.foussard@gmail.com</a>
+      <div class="contact-socials reveal">
         <a href="https://twitter.com/_Thibka" target="_blank" rel="noopener">Twitter</a>
         <a href="https://www.threads.net/@thibka_" target="_blank" rel="noopener">Threads</a>
         <a href="https://www.linkedin.com/in/thibaut-foussard/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="/">hnmodeq.ir &#8599;</a>
       </div>
       <p class="contact-note">
-        <a href="/">Back to hnmodeq.ir</a> &middot; Recreation of <a href="https://thibautfoussard.com/" target="_blank" rel="noopener">thibautfoussard.com</a>
-        — built as a static study clone. Original &copy; Thibaut Foussard.
+        Recreation of <a href="https://thibautfoussard.com/" target="_blank" rel="noopener">thibautfoussard.com</a>
+        &mdash; a study clone. Original &copy; Thibaut Foussard.
       </p>
     </footer>
   </main>
 
-  <!-- Video player modal -->
-  <div class="player" id="player" hidden role="dialog" aria-modal="true" aria-label="Video player">
-    <div class="player-backdrop" data-close></div>
-    <div class="player-box">
-      <button class="player-close" data-close aria-label="Close player">&times;</button>
-      <video id="player-video" controls playsinline preload="auto"></video>
-      <div class="player-title" id="player-title"></div>
+  <!-- ===== Floating hover preview (follows the cursor) ===== -->
+  <div class="float-preview" id="float-preview" aria-hidden="true">
+    <video id="float-video" muted loop playsinline preload="none"></video>
+  </div>
+
+  <!-- ===== ABOUT overlay panel ===== -->
+  <div class="about-panel" id="about-panel" aria-hidden="true" role="dialog" aria-modal="true" aria-label="About Thibaut Foussard">
+    <div class="about-top">
+      <span class="about-slash">/</span>
+      <button class="head-link about-close" id="about-close" type="button">Close</button>
+    </div>
+    <div class="about-grid">
+      <div class="about-portrait">
+        <img src="https://thibautfoussard.com/images/portrait.jpg" alt="Portrait of Thibaut Foussard" loading="lazy" />
+      </div>
+      <div class="about-body">
+        <h2 class="about-title">About</h2>
+        <p>I'm a french javascript enthusiast.</p>
+        <p>
+          I love experimenting with lights, colors and maths. I mainly work
+          with Three.js and Blender, but also Photoshop, Figma, Vite and a lot
+          of self-made tools!
+        </p>
+        <div class="about-links">
+          <a href="mailto:thibaut.foussard@gmail.com">thibaut.foussard@gmail.com</a>
+          <a href="https://twitter.com/_Thibka" target="_blank" rel="noopener">twitter</a>
+          <a href="https://www.threads.net/@thibka_" target="_blank" rel="noopener">threads</a>
+          <a href="https://www.linkedin.com/in/thibaut-foussard/" target="_blank" rel="noopener">linkedin</a>
+        </div>
+      </div>
     </div>
   </div>
 
-  <script src="main.js?v=4"></script>
+  <!-- ===== Modal video player ===== -->
+  <div class="player" id="player" hidden role="dialog" aria-modal="true" aria-label="Video player">
+    <div class="player-backdrop" data-close></div>
+
+    <div class="player-top">
+      <span class="player-counter"><span id="player-index">01</span> / <span id="player-total">106</span></span>
+      <button class="player-close" data-close type="button" aria-label="Close player">&times;</button>
+    </div>
+
+    <button class="player-nav player-prev" id="player-prev" type="button" aria-label="Previous video">&#8592;</button>
+    <button class="player-nav player-next" id="player-next" type="button" aria-label="Next video">&#8594;</button>
+
+    <div class="player-box">
+      <video id="player-video" controls playsinline preload="auto"></video>
+      <div class="player-meta">
+        <span class="player-title" id="player-title"></span>
+        <span class="player-date" id="player-date"></span>
+      </div>
+    </div>
+  </div>
+
+  <script src="main.js?v=5"></script>
 </body>
 </html>

@@ -1,42 +1,65 @@
 /* =========================================================
-   Thibaut Foussard — portfolio clone (study)
-   Self-contained, dependency-free.
+   Thibaut Foussard — thibautfoussard.com recreation (study)
 
-   The Works slider shows hnmodeq's real videos from
-   Vercel Blob. The list is fetched live from /api/gallery
-   (same origin when deployed on hnmodeq.ir). If that fetch
-   fails (e.g. cross-origin preview), a built-in fallback
-   list of the current Blob URLs is used.
+   Awwwards-style interaction layer, dependency-free:
+   - Curtain preloader counting 0 -> 100 (tied to the real
+     /api/gallery fetch), then a letter-split hero intro.
+   - Raw WebGL hero background: FBM noise field warped by the
+     cursor (swirl + velocity), chromatic fringe, film grain,
+     vignette. Paused when the hero is off-screen.
+   - Hero letters react to cursor proximity (per-letter wave).
+   - Works as a typographic list (name left, "YYYY | MM" right)
+     with a floating video preview that lerps after the cursor
+     and tilts with velocity. Click opens the modal player
+     (prev/next, keyboard, counter).
+   - About full-screen panel, custom cursor with PLAY state,
+     magnetic header links, staggered scroll reveals.
 
-   - Cards contain real <video> elements (lazy-loaded).
-   - Hovering a card plays a muted preview.
-   - Clicking a card opens a simple modal video player.
+   Videos: hnmodeq's real Vercel Blob files
+   (1.mp4 .. 106.mp4) via /api/gallery, with a built-in
+   fallback list for static previews.
    ========================================================= */
 
 (function () {
   "use strict";
 
+  const $ = (s, c) => (c || document).querySelector(s);
+  const $$ = (s, c) => Array.from((c || document).querySelectorAll(s));
   const pad = (n) => (n == null ? "" : String(n).padStart(2, "0"));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (fine && !reduced) document.documentElement.classList.add("has-cursor");
 
-  /* ---------- video source ---------- */
-  // Fallback: current Vercel Blob videos (verified via /api/gallery).
-  // Used only when the live fetch is unavailable.
+  /* ================= video data ================= */
   const BLOB_BASE = "https://sh2qmilzywu6ahqf.public.blob.vercel-storage.com/";
   const FALLBACK_VIDEOS = Array.from({ length: 106 }, (_, i) => {
     const name = `${i + 1}.mp4`;
     return {
       title: `Video ${pad(i + 1)}`,
       url: `${BLOB_BASE}${name}`,
-      // The live gallery API redirects this to the stored Blob poster,
-      // so fallback cards still show a thumbnail before the video loads.
       poster: `https://hnmodeq.ir/api/gallery?poster=${encodeURIComponent(name)}`,
+      date: "",
+      size: 0,
     };
   });
+
+  function fmtDate(iso) {
+    if (!iso) return "Video";
+    const d = new Date(iso);
+    if (isNaN(d)) return "Video";
+    return `${d.getUTCFullYear()} | ${pad(d.getUTCMonth() + 1)}`;
+  }
+  function fmtSize(bytes) {
+    if (!bytes) return "";
+    return `${(bytes / 1048576).toFixed(1)} MB`;
+  }
 
   async function fetchVideoList(url, options) {
     const res = await fetch(url, options);
     if (!res.ok) throw new Error("bad status");
-    const data = await res.json();
+    const data = await res.json(); // throws on HTML (preview server)
     const list = (data.videos || [])
       .filter((v) => v && v.url && /\.mp4$/i.test(v.pathname || v.url))
       .slice()
@@ -50,16 +73,14 @@
         title: `Video ${pad(i + 1)}`,
         url: v.url,
         poster: (data.posters && data.posters[v.pathname]) || "",
+        date: fmtDate(v.uploadedAt),
+        size: v.size || 0,
       }));
     if (!list.length) throw new Error("empty");
     return list;
   }
 
   async function loadVideos() {
-    // 1) Same-origin API when this folder is deployed on hnmodeq.ir.
-    // 2) Absolute API when previewed from another origin (needs the
-    //    CORS headers now added to api/gallery.js).
-    // 3) Built-in Blob fallback for static previews before redeploy.
     const attempts = [
       ["/api/gallery", { credentials: "same-origin" }],
       ["https://hnmodeq.ir/api/gallery", {}],
@@ -67,273 +88,512 @@
     for (const [url, options] of attempts) {
       try {
         return await fetchVideoList(url, options);
-      } catch (e) {
-        /* try the next source */
-      }
+      } catch (e) { /* next source */ }
     }
     return FALLBACK_VIDEOS;
   }
 
-  /* ---------- build slider ---------- */
-  const track = document.getElementById("works-track");
-  const viewport = document.getElementById("viewport");
-  const prevBtn = document.getElementById("prev");
-  const nextBtn = document.getElementById("next");
-  const indexLabel = document.getElementById("slider-index");
-
-  let videos = [];
-  let slides = [];
-
-  function buildSlides(list) {
-    track.innerHTML = "";
-    slides = list.map((v, i) => {
-      const li = document.createElement("li");
-      li.className = "slide";
-      li.innerHTML = `
-        <button class="slide-media" type="button" data-index="${i}" aria-label="Play ${v.title}">
-          <video preload="none" muted loop playsinline></video>
-          <span class="slide-num">${pad(i + 1)}</span>
-          <span class="slide-play" aria-hidden="true">&#9654;</span>
-        </button>
-        <div class="slide-meta">
-          <span class="slide-name">${v.title}</span>
-          <span class="slide-date">Video</span>
-        </div>
-      `;
-      track.appendChild(li);
-      const video = li.querySelector("video");
-      video.dataset.src = v.url;
-      video.dataset.poster = v.poster || "";
-      return { li, video, btn: li.querySelector(".slide-media"), data: v };
+  /* ================= split letters ================= */
+  function splitLetters(el, baseDelay) {
+    const text = el.textContent;
+    el.textContent = "";
+    el.setAttribute("aria-hidden", "true");
+    const wraps = [];
+    text.split("").forEach((ch, i) => {
+      const wrap = document.createElement("span");
+      wrap.className = "ch-wrap";
+      const inner = document.createElement("span");
+      inner.className = "ch";
+      inner.style.setProperty("--d", `${baseDelay + i * 0.045}s`);
+      inner.textContent = ch === " " ? "\u00A0" : ch;
+      wrap.appendChild(inner);
+      el.appendChild(wrap);
+      wraps.push(wrap);
     });
+    return wraps;
+  }
 
-    // Lazy-load video metadata only when a card nears the viewport.
-    const lazy = new IntersectionObserver(
+  const heroWraps = [];
+  $$("[data-split]").forEach((el, idx) => {
+    const base = el.closest(".hero-title") ? idx * 0.3 : 1.05;
+    heroWraps.push(...splitLetters(el, base));
+  });
+  // screen-reader label for the split title
+  const h1 = $(".hero-title");
+  if (h1) h1.setAttribute("aria-label", "Thibaut Foussard");
+
+  /* ================= preloader ================= */
+  const preloader = $("#preloader");
+  const preNum = $("#preloader-number");
+  const preBar = $("#preloader-bar-fill");
+  let progress = 0;
+  let progressTarget = reduced ? 100 : 12;
+  let preDone = false;
+  let introAt = 0;
+
+  function finishPreload() {
+    if (preDone) return;
+    preDone = true;
+    progress = 100;
+    preNum.textContent = "100";
+    preBar.style.width = "100%";
+    document.body.classList.add("is-loaded");
+    introAt = performance.now();
+    if (preloader) {
+      preloader.classList.add("done");
+      setTimeout(() => { preloader.style.display = "none"; }, 1500);
+    }
+  }
+
+  (function preTick() {
+    if (preDone) return;
+    progress += (progressTarget - progress) * 0.065;
+    if (progressTarget === 100 && progress > 99.4) { finishPreload(); return; }
+    const v = Math.floor(progress);
+    preNum.textContent = String(v);
+    preBar.style.width = `${v}%`;
+    requestAnimationFrame(preTick);
+  })();
+
+  const bootStart = performance.now();
+  const minWait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* ================= works list ================= */
+  const listEl = $("#work-list");
+  const emptyEl = $("#works-empty");
+  const countEl = $("#works-count");
+  const floatBox = $("#float-preview");
+  const floatVideo = $("#float-video");
+  let videos = [];
+  let currentIndex = -1;
+  let introDone = false;
+
+  function buildRows(list) {
+    videos = list;
+    countEl.textContent = `(${list.length})`;
+    $("#player-total").textContent = pad(list.length);
+    emptyEl.hidden = true;
+    listEl.innerHTML = "";
+
+    const rowObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
           if (e.isIntersecting) {
-            const vid = e.target;
-            if (!vid.src) {
-              if (vid.dataset.poster) vid.poster = vid.dataset.poster;
-              vid.preload = "metadata";
-              vid.src = vid.dataset.src;
-            }
-            lazy.unobserve(vid);
+            e.target.classList.add("inview");
+            rowObserver.unobserve(e.target);
           }
         });
       },
-      { root: viewport, rootMargin: "400px 0px" }
+      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
     );
-    slides.forEach((s) => lazy.observe(s.video));
 
-    // Hover = muted preview; leave = pause & rewind.
-    slides.forEach((s) => {
-      s.btn.addEventListener("mouseenter", () => {
-        if (!s.video.src) {
-          if (s.video.dataset.poster) s.video.poster = s.video.dataset.poster;
-          s.video.preload = "metadata";
-          s.video.src = s.video.dataset.src;
-        }
-        s.video.play().catch(() => {});
-      });
-      s.btn.addEventListener("mouseleave", () => {
-        s.video.pause();
-        try { s.video.currentTime = 0; } catch (e) {}
-      });
-      s.btn.addEventListener("click", () => openPlayer(s.data));
+    list.forEach((v, i) => {
+      const li = document.createElement("li");
+      li.className = "work-row-wrap";
+      li.innerHTML = `
+        <button class="work-row" type="button" data-index="${i}" aria-label="Play ${v.title}">
+          <span class="work-index">${pad(i + 1)}</span>
+          ${v.poster ? `<img class="work-thumb" src="${v.poster}" alt="" loading="lazy" />` : `<span class="work-thumb"></span>`}
+          <span class="work-name">${v.title}</span>
+          <span class="work-meta">
+            <span>${v.date}</span>
+            <span class="work-size">${fmtSize(v.size)}</span>
+            <span class="work-arrow" aria-hidden="true">&#8599;</span>
+          </span>
+        </button>`;
+      listEl.appendChild(li);
+      const row = li.querySelector(".work-row");
+      row.style.setProperty("--d", `${(i % 8) * 0.05}s`);
+      const thumb = li.querySelector(".work-thumb");
+      if (thumb && thumb.tagName === "IMG") {
+        thumb.addEventListener("error", () => { thumb.style.visibility = "hidden"; }, { once: true });
+      }
+      rowObserver.observe(row);
+
+      row.addEventListener("click", () => openPlayer(i));
+      if (fine && !reduced) {
+        row.addEventListener("mouseenter", () => showPreview(i));
+      }
     });
 
-    updateUI();
-  }
-
-  /* ---------- slider controls ---------- */
-  function stepSize() {
-    if (!slides.length) return 0;
-    const gap = parseFloat(getComputedStyle(track).gap) || 0;
-    return slides[0].li.offsetWidth + gap;
-  }
-
-  function updateUI() {
-    const step = stepSize() || 1;
-    const idx = Math.round(viewport.scrollLeft / step);
-    indexLabel.textContent = `${pad(idx + 1)} / ${pad(slides.length)}`;
-    prevBtn.disabled = viewport.scrollLeft <= 4;
-    nextBtn.disabled =
-      viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 4;
-  }
-
-  prevBtn.addEventListener("click", () =>
-    viewport.scrollBy({ left: -stepSize(), behavior: "smooth" })
-  );
-  nextBtn.addEventListener("click", () =>
-    viewport.scrollBy({ left: stepSize(), behavior: "smooth" })
-  );
-  viewport.addEventListener("scroll", () => requestAnimationFrame(updateUI), { passive: true });
-  window.addEventListener("resize", updateUI);
-
-  /* ---------- drag to scroll ---------- */
-  let isDown = false, startX = 0, startScroll = 0, moved = false;
-  viewport.addEventListener("pointerdown", (e) => {
-    isDown = true;
-    moved = false;
-    startX = e.clientX;
-    startScroll = viewport.scrollLeft;
-    viewport.classList.add("dragging");
-    viewport.setPointerCapture(e.pointerId);
-  });
-  viewport.addEventListener("pointermove", (e) => {
-    if (!isDown) return;
-    const dx = e.clientX - startX;
-    if (Math.abs(dx) > 4) moved = true;
-    viewport.scrollLeft = startScroll - dx;
-  });
-  const endDrag = () => {
-    isDown = false;
-    viewport.classList.remove("dragging");
-  };
-  viewport.addEventListener("pointerup", endDrag);
-  viewport.addEventListener("pointercancel", endDrag);
-  viewport.addEventListener("click", (e) => {
-    if (moved) {
-      e.preventDefault();
-      e.stopPropagation();
+    if (fine && !reduced && listEl) {
+      listEl.addEventListener("mouseleave", hidePreview);
     }
-  }, true);
+  }
 
-  /* ---------- modal video player ---------- */
-  const player = document.getElementById("player");
-  const playerVideo = document.getElementById("player-video");
-  const playerTitle = document.getElementById("player-title");
+  /* ================= floating preview ================= */
+  const mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+  const previewPos = { x: mouse.x, y: mouse.y };
+  let previewOn = false;
+  let previewShownFor = -1;
 
-  function openPlayer(data) {
-    playerTitle.textContent = data.title;
-    playerVideo.src = data.url;
-    if (data.poster) playerVideo.poster = data.poster;
-    player.hidden = false;
-    document.body.classList.add("no-scroll");
+  function showPreview(i) {
+    if (!videos[i]) return;
+    previewOn = true;
+    floatBox.classList.add("is-on");
+    document.body.dataset.cursor = "play";
+    if (previewShownFor === i) return;
+    previewShownFor = i;
+    const v = videos[i];
+    floatVideo.pause();
+    if (v.poster) floatVideo.poster = v.poster;
+    if (floatVideo.dataset.for !== v.url) {
+      floatVideo.dataset.for = v.url;
+      floatVideo.src = v.url;
+      floatVideo.load();
+    }
+    floatVideo.play().catch(() => {});
+  }
+  function hidePreview() {
+    previewOn = false;
+    previewShownFor = -1;
+    floatBox.classList.remove("is-on");
+    floatVideo.pause();
+    if (document.body.dataset.cursor === "play") delete document.body.dataset.cursor;
+  }
+
+  /* ================= modal player ================= */
+  const player = $("#player");
+  const playerVideo = $("#player-video");
+  const playerTitle = $("#player-title");
+  const playerDate = $("#player-date");
+  const playerIndexEl = $("#player-index");
+  let lastFocus = null;
+
+  function renderPlayer(i) {
+    const v = videos[i];
+    if (!v) return;
+    currentIndex = i;
+    playerIndexEl.textContent = pad(i + 1);
+    playerTitle.textContent = v.title;
+    playerDate.textContent = v.date;
+    playerVideo.poster = v.poster || "";
+    if (playerVideo.dataset.for !== v.url) {
+      playerVideo.dataset.for = v.url;
+      playerVideo.src = v.url;
+    }
     playerVideo.play().catch(() => {});
   }
-
+  function openPlayer(i) {
+    if (!videos[i]) return;
+    lastFocus = document.activeElement;
+    hidePreview();
+    player.hidden = false;
+    document.body.classList.add("no-scroll");
+    renderPlayer(i);
+    const closeBtn = $(".player-close", player);
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
   function closePlayer() {
     playerVideo.pause();
     playerVideo.removeAttribute("src");
+    delete playerVideo.dataset.for;
     playerVideo.load();
     player.hidden = true;
     document.body.classList.remove("no-scroll");
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
-
-  player.querySelectorAll("[data-close]").forEach((el) =>
+  function stepPlayer(dir) {
+    if (!videos.length) return;
+    const next = (currentIndex + dir + videos.length) % videos.length;
+    renderPlayer(next);
+  }
+  $("#player-prev").addEventListener("click", () => stepPlayer(-1));
+  $("#player-next").addEventListener("click", () => stepPlayer(1));
+  $$("[data-close]", player).forEach((el) =>
     el.addEventListener("click", closePlayer)
   );
+
+  /* ================= about panel ================= */
+  const aboutPanel = $("#about-panel");
+  const aboutOpen = $("#about-open");
+  function openAbout() {
+    aboutPanel.classList.add("open");
+    aboutPanel.setAttribute("aria-hidden", "false");
+    document.body.classList.add("no-scroll");
+    $("#about-close").focus({ preventScroll: true });
+  }
+  function closeAbout() {
+    aboutPanel.classList.remove("open");
+    aboutPanel.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("no-scroll");
+    aboutOpen.focus({ preventScroll: true });
+  }
+  aboutOpen.addEventListener("click", openAbout);
+  $("#about-close").addEventListener("click", closeAbout);
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !player.hidden) closePlayer();
+    if (!player.hidden) {
+      if (e.key === "Escape") closePlayer();
+      else if (e.key === "ArrowRight") stepPlayer(1);
+      else if (e.key === "ArrowLeft") stepPlayer(-1);
+      return;
+    }
+    if (aboutPanel.classList.contains("open") && e.key === "Escape") closeAbout();
   });
 
-  /* ---------- scroll reveal ---------- */
-  const revealEls = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add("is-visible");
-            io.unobserve(e.target);
-          }
-        });
-      },
-      { threshold: 0.15 }
-    );
-    revealEls.forEach((el) => io.observe(el));
-  } else {
-    revealEls.forEach((el) => el.classList.add("is-visible"));
-  }
+  /* ================= scroll cue ================= */
+  $("#scroll-cue").addEventListener("click", () => {
+    $("#works").scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+  });
 
-  /* ---------- animated background (particle network) ---------- */
-  const canvas = document.getElementById("bg-canvas");
-  const ctx = canvas.getContext("2d");
-  let w, h, dpr, particles, raf;
-
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    w = canvas.clientWidth = window.innerWidth;
-    h = canvas.clientHeight = window.innerHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    initParticles();
-  }
-
-  function initParticles() {
-    const count = Math.max(28, Math.min(90, Math.round((w * h) / 22000)));
-    particles = Array.from({ length: count }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: (Math.random() - 0.5) * 0.25,
-      r: Math.random() * 1.6 + 0.6,
-    }));
-  }
-
-  function step() {
-    ctx.clearRect(0, 0, w, h);
-    const maxDist = 150;
-
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.x < 0 || p.x > w) p.vx *= -1;
-      if (p.y < 0 || p.y > h) p.vy *= -1;
-
-      for (let j = i + 1; j < particles.length; j++) {
-        const q = particles[j];
-        const dx = p.x - q.x;
-        const dy = p.y - q.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < maxDist) {
-          const a = (1 - dist / maxDist) * 0.18;
-          ctx.strokeStyle = `rgba(244,241,234,${a})`;
-          ctx.lineWidth = 0.6;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(q.x, q.y);
-          ctx.stroke();
+  /* ================= reveals ================= */
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("is-visible");
+          revealObserver.unobserve(e.target);
         }
+      });
+    },
+    { threshold: 0.18 }
+  );
+  $$(".reveal, .reveal-line").forEach((el) => revealObserver.observe(el));
+
+  /* ================= WebGL hero background ================= */
+  const glCanvas = $("#gl");
+  let gl = null, glUniforms = null, glProgram = null;
+  let glMouse = { x: 0, y: 0 }, glMouseTarget = { x: 0, y: 0 }, glVel = 0;
+  let heroVisible = true;
+
+  function initGL() {
+    try { gl = glCanvas.getContext("webgl", { antialias: false, alpha: false }); } catch (e) { gl = null; }
+    if (!gl) return;
+    const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+    const fs = `
+      precision highp float;
+      uniform vec2 u_res; uniform float u_time; uniform vec2 u_mouse; uniform float u_vel;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      float noise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x),
+                   mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
       }
+      float fbm(vec2 p){
+        float v = 0.0, a = 0.5;
+        mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+        for (int i = 0; i < 4; i++){ v += a * noise(p); p = m * p; a *= 0.5; }
+        return v;
+      }
+      float field(vec2 p, float t){
+        vec2 q = vec2(fbm(p + vec2(0.0, 0.0) + t * 0.05),
+                      fbm(p + vec2(5.2, 1.3) - t * 0.04));
+        return fbm(p + 2.0 * q);
+      }
+      void main(){
+        vec2 uv = (gl_FragCoord.xy * 2.0 - u_res) / min(u_res.x, u_res.y);
+        vec2 m = u_mouse;
+        vec2 dm = uv - m;
+        float ang = u_vel * 2.4 * exp(-length(dm) * 1.7);
+        float ca2 = cos(ang), sa2 = sin(ang);
+        uv = m + mat2(ca2, -sa2, sa2, ca2) * dm;
+        float t = u_time;
+        vec2 center = vec2(sin(t * 0.18) * 0.35 + m.x * 0.22,
+                           cos(t * 0.14) * 0.22 + m.y * 0.18);
+        vec2 dir = normalize(uv - center + vec2(0.0001));
+        float caOff = 0.014 + u_vel * 0.07;
+        float fr = field(uv * 1.35 + dir * caOff, t);
+        float fg = field(uv * 1.35, t);
+        float fb = field(uv * 1.35 - dir * caOff, t);
+        float d = length((uv - center) * vec2(1.0, 1.25));
+        float blob = smoothstep(1.35, 0.25, d + (fg - 0.5) * 1.5);
+        float sparkle = smoothstep(0.74, 0.97, noise(uv * 22.0 + t * 0.6)) * blob;
+        vec3 col = vec3(0.035);
+        col += vec3(fr, fg, fb) * blob * 0.62;
+        col.r += (fr - fg) * blob * 0.55;
+        col.b += (fb - fg) * blob * 0.55;
+        col += vec3(sparkle) * 0.28;
+        float vig = smoothstep(2.4, 0.6, length(uv * vec2(0.85, 1.0)));
+        col *= mix(0.5, 1.0, vig);
+        col += (hash(gl_FragCoord.xy + fract(t) * 100.0) - 0.5) * 0.045;
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+    function shader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
     }
-
-    for (const p of particles) {
-      ctx.fillStyle = "rgba(244,241,234,0.5)";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+    glProgram = gl.createProgram();
+    gl.attachShader(glProgram, shader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(glProgram, shader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(glProgram);
+    if (!gl.getProgramParameter(glProgram, gl.LINK_STATUS)) { gl = null; return; }
+    gl.useProgram(glProgram);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(glProgram, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    glUniforms = {
+      res: gl.getUniformLocation(glProgram, "u_res"),
+      time: gl.getUniformLocation(glProgram, "u_time"),
+      mouse: gl.getUniformLocation(glProgram, "u_mouse"),
+      vel: gl.getUniformLocation(glProgram, "u_vel"),
+    };
+    resizeGL();
+  }
+  function resizeGL() {
+    if (!gl) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = Math.max(2, Math.floor(glCanvas.clientWidth * dpr));
+    const h = Math.max(2, Math.floor(glCanvas.clientHeight * dpr));
+    if (glCanvas.width !== w || glCanvas.height !== h) {
+      glCanvas.width = w; glCanvas.height = h;
+      gl.viewport(0, 0, w, h);
     }
-
-    raf = requestAnimationFrame(step);
+  }
+  function drawGL(now) {
+    if (!gl || !heroVisible || document.hidden) return;
+    resizeGL();
+    glMouse.x = lerp(glMouse.x, glMouseTarget.x, 0.06);
+    glMouse.y = lerp(glMouse.y, glMouseTarget.y, 0.06);
+    glVel = lerp(glVel, 0, 0.92);
+    gl.uniform2f(glUniforms.res, glCanvas.width, glCanvas.height);
+    gl.uniform1f(glUniforms.time, now * 0.001);
+    gl.uniform2f(glUniforms.mouse, glMouse.x, glMouse.y);
+    gl.uniform1f(glUniforms.vel, glVel);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  if (!reduced) {
+    initGL();
+    new IntersectionObserver((es) => {
+      heroVisible = es[0].isIntersecting;
+    }).observe($("#hero"));
+  } else {
+    glCanvas.style.display = "none";
   }
 
-  function start() {
-    resize();
-    cancelAnimationFrame(raf);
-    step();
+  /* ================= pointer: cursor, magnetic, preview ================= */
+  const dot = $("#cursor-dot");
+  const ring = $("#cursor-ring");
+  const ringPos = { x: mouse.x, y: mouse.y };
+  let lastMouse = { x: mouse.x, y: mouse.y };
+
+  window.addEventListener("pointermove", (e) => {
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    if (dot) dot.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
+    glMouseTarget.x = (e.clientX / innerWidth) * 2 - 1;
+    glMouseTarget.y = 1 - (e.clientY / innerHeight) * 2;
+    const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+    glVel = clamp(Math.hypot(dx, dy) / 220, 0, 1.4);
+    lastMouse.x = e.clientX; lastMouse.y = e.clientY;
+  }, { passive: true });
+
+  // cursor states via delegation
+  document.addEventListener("mouseover", (e) => {
+    if (!fine || reduced) return;
+    if (e.target.closest(".work-row")) {
+      document.body.dataset.cursor = "play";
+    } else if (e.target.closest("a, button")) {
+      if (document.body.dataset.cursor !== "play") document.body.dataset.cursor = "link";
+    } else if (document.body.dataset.cursor === "link") {
+      delete document.body.dataset.cursor;
+    }
+  });
+
+  // magnetic header elements
+  if (fine && !reduced) {
+    $$(".magnetic").forEach((el) => {
+      el.addEventListener("mousemove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = e.clientX - (r.left + r.width / 2);
+        const y = e.clientY - (r.top + r.height / 2);
+        el.style.transform = `translate(${x * 0.28}px, ${y * 0.28}px)`;
+      });
+      el.addEventListener("mouseleave", () => {
+        el.style.transform = "";
+      });
+    });
   }
+
+  /* ================= shared rAF tick ================= */
+  const heroInner = $("#hero-inner");
+  const progressDot = $("#scroll-progress-dot");
+  const heroLetters = h1 ? $$(".ch-wrap", h1) : [];
+  const waveState = heroLetters.map(() => ({ y: 0, r: 0 }));
+
+  function tick(now) {
+    // custom cursor ring
+    if (fine && !reduced && ring) {
+      ringPos.x = lerp(ringPos.x, mouse.x, 0.16);
+      ringPos.y = lerp(ringPos.y, mouse.y, 0.16);
+      ring.style.transform = `translate(${ringPos.x}px, ${ringPos.y}px) translate(-50%, -50%)`;
+    }
+
+    // floating preview follows cursor with velocity tilt
+    if (fine && !reduced && floatBox) {
+      const vx = mouse.x - previewPos.x;
+      previewPos.x = lerp(previewPos.x, mouse.x, 0.11);
+      previewPos.y = lerp(previewPos.y, mouse.y, 0.11);
+      const rot = clamp(vx * 0.045, -9, 9);
+      const speed = clamp(Math.abs(vx) / 380, 0, 0.12);
+      const scale = (previewOn ? 1 : 0.82) + speed * (previewOn ? 1 : 0);
+      floatBox.style.transform =
+        `translate(${previewPos.x}px, ${previewPos.y}px) translate(-50%, -55%) rotate(${rot}deg) scale(${scale})`;
+    }
+
+    // hero parallax + fade on scroll
+    const sy = window.scrollY;
+    if (heroInner && sy < innerHeight * 1.2) {
+      heroInner.style.transform = `translateY(${sy * 0.22}px)`;
+      heroInner.style.opacity = String(clamp(1 - sy / (innerHeight * 0.95), 0, 1));
+    }
+    if (progressDot) {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const p = max > 0 ? clamp(sy / max, 0, 1) : 0;
+      progressDot.style.top = `${(1 - p) * 100}%`;
+      progressDot.style.transform = "translate(-50%, -50%)";
+    }
+
+    // hero letter wave (after intro finished)
+    if (!reduced && fine && introAt && now - introAt > 1600 && heroVisible) {
+      heroLetters.forEach((wrap, i) => {
+        const st = waveState[i];
+        const r = wrap.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2 - st.y; // undo current lift
+        const dx = mouse.x - cx, dy = mouse.y - cy;
+        const dist = Math.hypot(dx, dy);
+        const fall = clamp(1 - dist / 220, 0, 1);
+        st.y = lerp(st.y, -12 * fall * fall, 0.12);
+        st.r = lerp(st.r, -7 * fall * (dx >= 0 ? -1 : 1), 0.12);
+        wrap.style.transform = `translateY(${st.y}px) rotate(${st.r}deg)`;
+      });
+    }
+
+    drawGL(now);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 
   let resizeTimer;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resize, 200);
+    resizeTimer = setTimeout(resizeGL, 180);
   });
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) cancelAnimationFrame(raf);
-    else start();
-  });
+  /* ================= boot ================= */
+  progressTarget = reduced ? 100 : 88;
+  Promise.all([
+    loadVideos(),
+    minWait(reduced ? 0 : Math.max(0, 1250 - (performance.now() - bootStart))),
+  ])
+    .then(([list]) => {
+      buildRows(list);
+      progressTarget = 100;
+      if (reduced) setTimeout(finishPreload, 60);
+    })
+    .catch(() => {
+      buildRows(FALLBACK_VIDEOS);
+      progressTarget = 100;
+    });
 
-  start();
-
-  /* ---------- boot ---------- */
-  loadVideos().then((list) => {
-    videos = list;
-    buildSlides(list);
-  });
+  // intro is "done" for the letter wave once the preloader lifts
+  const introWatch = setInterval(() => {
+    if (preDone) { introDone = true; clearInterval(introWatch); }
+  }, 120);
 })();
