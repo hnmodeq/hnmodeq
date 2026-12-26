@@ -42,3 +42,27 @@ test('all card aspects stay 9:16 regardless of legacy settings or metadata', () 
 test('safe URLs, titles, durations and fallback poster URLs', () => {
   assert.equal(C.isHttpUrl('https://example.com/a.mp4'), true); assert.equal(C.isHttpUrl('javascript:alert(1)'), false); assert.equal(C.titleFromPath('folder/my_video.mp4'), 'My Video'); assert.equal(C.formatDuration(65), '1:05'); assert.equal(C.posterFor({ key: 'x/y.mp4', blob: true }), '/api/gallery?poster=x%2Fy.mp4'); assert.equal(C.esc('<x>'), '&lt;x&gt;');
 });
+
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+test('gallery is the homepage and no hover play icon exists', () => {
+  // root / serves the gallery page (index.html contains the gallery markup)
+  const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(home, /id="gallery-grid"/);
+  assert.match(home, /<title>[^<]*گالری/);
+  // previous portfolio homepage preserved at home.html
+  assert.match(fs.readFileSync(path.join(root, 'home.html'), 'utf8'), /styles\.css/);
+  // no play icon markup or hover reveal anywhere in the gallery code
+  for (const f of ['gallery.js', 'gallery.css']) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.equal(src.includes('card-play'), false, `${f} must not contain a hover play icon`);
+  }
+  // card clicks resolve via grid delegation (whole card is one target)
+  const js = fs.readFileSync(path.join(root, 'gallery.js'), 'utf8');
+  assert.match(js, /grid\.addEventListener\('click'/);
+  assert.match(js, /closest\('\.gallery-card'\)/);
+  // /gallery permanently redirects to / ; /home keeps the old portfolio
+  const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  assert.ok(vercel.redirects.some(r => r.source === '/gallery' && r.destination === '/' && r.permanent === true));
+});

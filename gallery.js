@@ -88,7 +88,7 @@
     el.dataset.key = item.key; el.dataset.ratio = C.aspectFor(item); el.setAttribute('aria-label', `پخش ویدیو: ${item.title}`);
     const poster = C.posterFor(item), duration = C.formatDuration(item.duration), names = C.categoryNames(item, state.categories);
     const imageSource = item.poster ? `src="${C.esc(poster)}"` : poster ? `data-poster="${C.esc(poster)}"` : '';
-    el.innerHTML = `<div class="card-fallback" aria-hidden="true">${svg('play')}</div>${poster ? `<img ${imageSource} alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async" ${index < 5 && item.poster ? 'fetchpriority="high"' : ''}>` : ''}<video class="card-preview" muted autoplay loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><div class="card-shade"></div>${item.featured ? `<span class="card-badge">${svg('featured')}منتخب</span>` : ''}${duration && state.settings.showDuration ? `<span class="card-duration">${C.esc(duration)}</span>` : ''}<span class="card-play">${svg('play')}</span><span class="card-caption"><div><strong>${C.esc(item.title)}</strong><small>${C.esc(names.join(' / ') || 'ویدیو')}</small></div>${svg('arrow')}</span>`;
+    el.innerHTML = `<div class="card-fallback" aria-hidden="true">${svg('play')}</div>${poster ? `<img ${imageSource} alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async" ${index < 5 && item.poster ? 'fetchpriority="high"' : ''}>` : ''}<video class="card-preview" muted autoplay loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><div class="card-shade"></div>${item.featured ? `<span class="card-badge">${svg('featured')}منتخب</span>` : ''}${duration && state.settings.showDuration ? `<span class="card-duration">${C.esc(duration)}</span>` : ''}<span class="card-caption"><div><strong>${C.esc(item.title)}</strong><small>${C.esc(names.join(' / ') || 'ویدیو')}</small></div>${svg('arrow')}</span>`;
     const image = el.querySelector('img'), video = el.querySelector('video');
     video.autoplay = !!state.settings.autoPreview;
     const record = { el, video, image, item, visible: false, timer: null };
@@ -104,7 +104,6 @@
     });
     video.addEventListener('playing', () => el.classList.add('is-previewing'));
     video.addEventListener('error', () => { if (video.getAttribute('src')) { el.classList.remove('is-previewing'); if (!image || image.hidden) el.classList.add('no-poster'); fallbackPoster(record); } });
-    el.addEventListener('click', () => openVideo(item.key, el));
     if (observer) observer.observe(el);
     return el;
   }
@@ -134,16 +133,31 @@
   }
 
   function playPlayer() {
-    const promise = player.play();
-    if (promise) promise.catch(error => {
+    const attempt = () => { const promise = player.play(); if (promise) promise.catch(error => {
       if (error.name === 'NotAllowedError' && !player.muted && dialog.open) { player.muted = true; const retry = player.play(); if (retry) retry.catch(() => {}); }
-    });
+      else if (error.name === 'AbortError' && dialog.open) {
+        // play() was interrupted by setting a new src: retry when ready
+        const retryOnReady = () => { if (dialog.open && player.paused) { const again = player.play(); if (again) again.catch(() => {}); } };
+        player.addEventListener('canplay', retryOnReady, { once: true });
+        setTimeout(() => { if (dialog.open && player.paused && player.readyState >= 2) { const again = player.play(); if (again) again.catch(() => {}); } }, 900);
+      }
+    }); };
+    attempt();
   }
   function showVideo(item, userInitiated = false) {
     if (!item) return;
-    activeKey = item.key; player.pause(); player.removeAttribute('src'); player.load(); $('#video-error').hidden = true; player.hidden = false;
+    activeKey = item.key;
     dialog.setAttribute('aria-label', `پخش ویدیو: ${item.title}`); player.setAttribute('aria-label', item.title);
-    player.poster = C.posterFor(item); player.loop = !!state.settings.loop; player.muted = !!state.settings.muted; player.autoplay = !!state.settings.autoplay; player.preload = 'auto'; player.src = item.src;
+    $('#video-error').hidden = true; player.hidden = false;
+    player.loop = !!state.settings.loop; player.muted = !!state.settings.muted;
+    // play() is driven explicitly below; the autoplay attribute races
+    // the src swap and surfaces as AbortError, so keep it off.
+    player.autoplay = false;
+    if (player.dataset.src !== item.src) {
+      player.dataset.src = item.src;
+      player.poster = C.posterFor(item); player.preload = 'auto';
+      player.src = item.src; player.load();
+    }
     $('#video-direct').href = item.src;
     if (userInitiated || state.settings.autoplay) playPlayer();
   }
@@ -153,15 +167,31 @@
     if (dialog.open && activeKey === key) { updateUrl(key, replace); return; }
     if (source) opener = source;
     pausePreviews();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) { try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); } }
     showVideo(item, !!source); updateUrl(key, replace);
   }
   function closeVideo() { if (!dialog.open) return; dialog.close(); if (params().video) updateUrl('', true); }
-  dialog.addEventListener('close', () => { player.pause(); player.removeAttribute('src'); player.load(); activeKey = ''; if (params().video) updateUrl('', true); if (opener?.isConnected) opener.focus(); opener = null; resumePreviews(); });
+  dialog.addEventListener('close', () => { player.pause(); player.removeAttribute('src'); delete player.dataset.src; player.load(); activeKey = ''; if (params().video) updateUrl('', true); if (opener?.isConnected) opener.focus(); opener = null; resumePreviews(); });
   dialog.addEventListener('cancel', event => { event.preventDefault(); closeVideo(); });
   dialog.addEventListener('click', event => { if (event.target === dialog) closeVideo(); });
   $('#close-video').addEventListener('click', closeVideo);
-  player.addEventListener('error', () => { if (player.error && player.getAttribute('src')) { $('#video-error').hidden = false; player.hidden = true; } });
+  player.addEventListener('error', () => {
+    if (!dialog.open || !player.error || !player.dataset.src) return;
+    let matches = false;
+    try { matches = new URL(player.getAttribute('src') || '', location.href).href === new URL(player.dataset.src, location.href).href; } catch { matches = player.getAttribute('src') === player.dataset.src; }
+    if (!matches || player.readyState >= 2) { $('#video-error').hidden = true; player.hidden = false; return; }
+    $('#video-error').hidden = false; player.hidden = true;
+  });
+  player.addEventListener('playing', () => { $('#video-error').hidden = true; player.hidden = false; });
+  // Grid-level click delegation: any click landing on a card (video,
+  // poster, caption — anywhere) resolves to that card and opens it.
+  grid.addEventListener('click', event => {
+    const el = event.target.closest('.gallery-card');
+    if (!el) return;
+    const record = previews.get(el);
+    if (record) openVideo(record.item.key, el);
+    else if (el.dataset.key) openVideo(el.dataset.key, el);
+  });
   filters.addEventListener('click', event => { const button = event.target.closest('[data-category]'); if (!button) return; category = button.dataset.category; renderFilters(); render(); updateUrl('', true); });
   search.addEventListener('input', () => { query = search.value.trim(); $('#clear-search').hidden = !query; render(); updateUrl('', true); });
   $('#clear-search').addEventListener('click', () => { search.value = ''; query = ''; $('#clear-search').hidden = true; render(); updateUrl('', true); search.focus(); });

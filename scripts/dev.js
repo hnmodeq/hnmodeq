@@ -46,7 +46,8 @@ const server = http.createServer(async (req, res) => {
     return json(res, 503, { error:'برای آپلود یا حذف از Blob در محیط محلی، توکن Vercel Blob لازم است.', code:'BLOB_NOT_CONFIGURED' });
   }
   if (/^\/demo\/\d+\.mp4$/.test(pathname)) return demoVideo(Number(pathname.match(/\d+/)[0]), req, res);
-  if (pathname === '/gallery' || pathname === '/gallery/') return serve('/gallery.html', req, res);
+  if (pathname === '/gallery' || pathname === '/gallery/') return serve('/index.html', req, res); // gallery IS the homepage now (same file as /)
+  if (pathname === '/home' || pathname === '/home/') return serve('/home.html', req, res); // previous homepage, preserved
   if (pathname === '/gallery-admin' || pathname === '/gallery-admin/') return serve('/gallery-admin.html', req, res);
   if (pathname === '/admin') return serve('/admin.html', req, res);
   if (pathname === '/' || pathname === '/index') return serve('/index.html', req, res);
