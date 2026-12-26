@@ -19,7 +19,19 @@ let cacheAt = 0;
 const posterCache = new Map();
 const posterPending = new Map();
 
-function reply(res, status, data, cache = 'no-store') { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', cache); res.end(JSON.stringify(data)); }
+function reply(res, status, data, cache = 'no-store') {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', cache);
+  // The gallery page can be previewed/deployed from another origin
+  // (e.g. Arena preview or gallery-new), while the Blob API lives on
+  // hnmodeq.ir. Public GET responses are safe to expose cross-origin;
+  // mutating routes still require the owner Bearer token.
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.end(JSON.stringify(data));
+}
 function isVideo(item) { return !!item && !String(item.pathname || '').startsWith('gallery/posters/') && (/^video\//i.test(item.contentType || '') || VIDEO_EXT.test(item.pathname || item.url || '')); }
 function isImage(item) { return !!item && (/^image\//i.test(item.contentType || '') || IMAGE_EXT.test(item.pathname || item.url || '')); }
 function stem(value) { let name = String(value || '').split('?')[0].split('/').pop().replace(/\.[^.]+$/, ''); try { name = decodeURIComponent(name); } catch {} return name.replace(/[-_](?:[A-Za-z0-9]{8,16})$/, '').replace(/[_-]+/g, ' ').toLowerCase().trim(); }
@@ -152,9 +164,10 @@ async function post(req, res) {
 
 module.exports = async function handler(req, res) {
   try {
+    if (req.method === 'OPTIONS') return reply(res, 204, {});
     if (req.method === 'GET' || req.method === 'HEAD') return await get(req, res);
     if (req.method === 'POST') return await post(req, res);
-    res.setHeader('Allow', 'GET, HEAD, POST'); return reply(res, 405, { error: 'این روش پشتیبانی نمی‌شود.' });
+    res.setHeader('Allow', 'GET, HEAD, POST, OPTIONS'); return reply(res, 405, { error: 'این روش پشتیبانی نمی‌شود.' });
   } catch (error) {
     console.error('gallery API:', error.message || error);
     return reply(res, Number(error.status) || 502, { error: error.status === 503 ? error.message : error.status === 401 || error.status === 403 || error.status === 400 ? error.message : 'ارتباط با Vercel Blob برقرار نشد؛ دوباره تلاش کنید.', code: error.code || 'GALLERY_ERROR' });

@@ -6,6 +6,11 @@
   "installCommand": "npm ci",
   "outputDirectory": ".",
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/gallery-new", "destination": "/gallery-new/", "permanent": true },
+    { "source": "/new-gallery", "destination": "/gallery-new/", "permanent": true },
+    { "source": "/new-gallery/", "destination": "/gallery-new/", "permanent": true }
+  ],
   "functions": {
     "api/gallery.js": {
       "maxDuration": 60,
