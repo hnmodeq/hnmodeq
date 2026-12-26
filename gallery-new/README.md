@@ -9,20 +9,37 @@ PyPI are whitelisted for outbound traffic), and the page is a WebGL/Three.js
 build whose source and binary assets can't be downloaded here. This folder
 instead reproduces, by hand, the site's **real content, layout and aesthetic**:
 
-- Hero with the "THIBAUT FOUSSARD" wordmark and intro copy
-- A horizontal **Works** slider filled with hnmodeq's real Vercel Blob videos
-  (`1.mp4` … `106.mp4`) instead of placeholder images
-- Clicking any video card opens a simple modal player and plays the video;
-  hovering a card plays a muted preview
-- The **About** bio and the real contact / social links
-- A dependency-free animated particle-network background that evokes the
-  creative-developer feel of the original (no Three.js required to run it)
+Rechecked against the live site (hero screenshots + DOM): near-black canvas,
+tiny uppercase header meta with a `/` mark and underlined ABOUT, huge tight
+grotesque THIBAUT / FOUSSARD title, a blurred mouse-reactive WebGL form
+behind it, SCROLL DOWN + vertical progress line, Works as a typographic
+list (`YYYY | MM` meta), and About as a full-screen panel.
+
+Implemented motions/details:
+
+- Curtain preloader counting 0 → 100 (tied to the real `/api/gallery` fetch),
+  then a letter-by-letter masked hero intro
+- Raw WebGL (no dependencies): FBM noise field with domain warping,
+  cursor swirl + velocity, chromatic fringe, sparkle, vignette, grain;
+  paused off-screen, disabled under `prefers-reduced-motion`
+- Hero title letters react to cursor proximity (wave + tilt)
+- **Works** list filled with hnmodeq's real Vercel Blob videos
+  (`1.mp4` … `106.mp4`): hovering a row shows a floating video preview
+  that lerps after the cursor and tilts with velocity; clicking opens
+  the modal player (prev/next, arrow keys, counter, Esc to close)
+- About full-screen panel (slide-up, staggered content), custom cursor
+  with a PLAY state, magnetic header links, film-grain overlay,
+  staggered scroll reveals, hero parallax + scroll-progress dot
+- On touch devices rows show poster thumbnails instead of the hover preview
+
+Live at **https://hnmodeq.ir/gallery-new/** (also linked from the
+hnmodeq.ir homepage nav and Works section; `/new-gallery` redirects there).
 
 ## Files
-- `index.html` — markup, slider shell and modal player
-- `styles.css` — dark, minimal, typographic styling + player modal
-- `main.js` — loads `/api/gallery` when available, falls back to the current
-  Blob URLs, builds the slider, and wires up the click-to-play player
+- `index.html` — preloader, hero, works list shell, about panel, player
+- `styles.css` — typographic system, cursor, grain, panel/player motion
+- `main.js` — WebGL shader, cursor/preview physics, data loading
+  (`/api/gallery` with Blob fallback) and all interactions
 
 ## Run it
 Open `index.html` directly, or serve the folder:
