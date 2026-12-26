@@ -53,14 +53,12 @@
     </section>
   </main>
 
-  <dialog class="video-dialog" id="video-dialog" aria-labelledby="video-title">
+  <dialog class="video-dialog" id="video-dialog" aria-label="پخش ویدیو">
     <div class="video-dialog-inner">
       <button class="dialog-close" type="button" id="close-video" aria-label="بستن پخش‌کننده"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-      <div class="video-stage"><video id="gallery-video" controls playsinline preload="metadata"></video><div class="video-error" id="video-error" hidden><strong>این ویدیو در دسترس نیست.</strong><p>ممکن است فایل حذف شده باشد یا مرورگر این فرمت را پشتیبانی نکند.</p><a id="video-direct" target="_blank" rel="noopener">باز کردن فایل ویدیو ↗</a></div><div class="video-nav"><button type="button" id="previous-video" aria-label="ویدیوی قبلی"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="next-video" aria-label="ویدیوی بعدی"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 6-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
-      <aside class="video-info"><div class="video-info-top"><span class="video-kicker"><i></i> HNMODEQ / VIDEO</span><span id="video-index"></span></div><h2 id="video-title"></h2><div id="video-categories" class="video-categories"></div><p id="video-description"></p><div class="video-actions"><button type="button" id="share-video" class="button button--primary"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V3m0 0L8 7m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>اشتراک‌گذاری</button><a id="video-download" class="button button--secondary" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>باز کردن فایل</a></div><p class="video-shortcuts">← → جابه‌جایی <span>·</span> Esc بستن</p></aside>
+      <div class="video-stage"><video id="gallery-video" controls playsinline preload="metadata" autoplay aria-label="پخش ویدیو"></video><div class="video-error" id="video-error" hidden><strong>این ویدیو در دسترس نیست.</strong><p>ممکن است فایل حذف شده باشد یا مرورگر این فرمت را پشتیبانی نکند.</p><a id="video-direct" target="_blank" rel="noopener">باز کردن فایل ویدیو ↗</a></div></div>
     </div>
   </dialog>
-  <div id="gallery-toast" class="gallery-toast" role="status" aria-live="polite"></div>
   <noscript><div class="noscript">برای دیدن و پخش ویدیوها، جاوااسکریپت را فعال کنید.</div></noscript>
 </body>
 </html>

@@ -31,6 +31,14 @@ test('search, featured and sort are deterministic', () => {
   const state = { categories: C.DEFAULT_CATEGORIES, items: { 'motion-graphics/first.mp4': { featured: true, title: 'آلفا' }, 'editing/second.webm': { title: 'بتا' } } };
   const items = C.mergeVideos(videos, state); assert.equal(C.filterVideos(items, { category: 'featured' })[0].title, 'آلفا'); assert.equal(C.filterVideos(items, { query: 'بتا' })[0].title, 'بتا'); assert.equal(C.filterVideos(items, { sort: 'oldest' })[0].title, 'بتا');
 });
+test('all card aspects stay 9:16 regardless of legacy settings or metadata', () => {
+  const examples = [{}, { aspect: 'square' }, { aspect: 'landscape', width: 1920, height: 1080 }, { aspect: 'tall', width: 720, height: 1280 }];
+  for (const [index, item] of examples.entries()) assert.equal(C.aspectFor(item, index), 9 / 16);
+  assert.deepEqual(C.PATTERN, [9 / 16]);
+  const merged = C.mergeVideos([{ ...videos[0], aspect: 'wide', width: 1920, height: 1080 }], { items: { 'motion-graphics/first.mp4': { aspect: 'square' } } });
+  assert.equal(merged[0].aspect, 'portrait');
+  assert.equal(C.normalizeState({ settings: { hoverPreview: false } }).settings.autoPreview, true);
+});
 test('safe URLs, titles, durations and fallback poster URLs', () => {
   assert.equal(C.isHttpUrl('https://example.com/a.mp4'), true); assert.equal(C.isHttpUrl('javascript:alert(1)'), false); assert.equal(C.titleFromPath('folder/my_video.mp4'), 'My Video'); assert.equal(C.formatDuration(65), '1:05'); assert.equal(C.posterFor({ key: 'x/y.mp4', blob: true }), '/api/gallery?poster=x%2Fy.mp4'); assert.equal(C.esc('<x>'), '&lt;x&gt;');
 });
