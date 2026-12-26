@@ -9,7 +9,7 @@
   "functions": {
     "api/gallery.js": {
       "maxDuration": 60,
-      "includeFiles": "node_modules/@ffmpeg-installer/linux-x64/ffmpeg"
+      "includeFiles": "node_modules/@ffmpeg-installer/linux-x64/**"
     }
   }
 }
