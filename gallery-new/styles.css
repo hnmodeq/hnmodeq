@@ -197,9 +197,9 @@ body[data-cursor="play"] .cursor-dot { opacity: 0; }
 .hero-glow {
   position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background:
-    radial-gradient(55vw 55vw at 62% 42%, rgba(190, 190, 190, 0.20), transparent 60%),
-    radial-gradient(38vw 38vw at 38% 60%, rgba(120, 130, 140, 0.14), transparent 65%),
-    radial-gradient(120vw 90vh at 50% 110%, rgba(255, 255, 255, 0.05), transparent 60%);
+    radial-gradient(42vw 42vw at 66% 44%, rgba(190, 190, 190, 0.10), transparent 62%),
+    radial-gradient(30vw 30vw at 44% 58%, rgba(120, 130, 140, 0.06), transparent 65%),
+    radial-gradient(120vw 90vh at 50% 110%, rgba(255, 255, 255, 0.04), transparent 60%);
   filter: blur(10px);
   animation: glow-drift 14s ease-in-out infinite alternate;
 }
@@ -221,10 +221,10 @@ body[data-cursor="play"] .cursor-dot { opacity: 0; }
 .hero-title {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(58px, 13.5vw, 235px);
-  line-height: 0.84;
-  letter-spacing: -0.045em;
+  font-weight: 600;
+  font-size: clamp(54px, 12vw, 205px);
+  line-height: 0.9;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
   color: var(--fg);
 }
