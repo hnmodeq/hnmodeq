@@ -1,0 +1,25 @@
+{
+  "name": "hnmodeq-gallery",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video gallery for hnmodeq.ir",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "start": "node scripts/dev.js",
+    "test": "node --test tests/*.test.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "build:upload": "esbuild scripts/upload-client.js --bundle --minify --platform=browser --format=iife --outfile=gallery-upload.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/linux-x64": "4.1.0",
+    "@vercel/blob": "3.0.1"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "131.0.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "1.56.1"
+  }
+}

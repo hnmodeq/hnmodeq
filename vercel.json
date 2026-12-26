@@ -3,7 +3,13 @@
   "framework": null,
   "buildCommand": null,
   "devCommand": null,
-  "installCommand": null,
+  "installCommand": "npm ci",
   "outputDirectory": ".",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "functions": {
+    "api/gallery.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/@ffmpeg-installer/linux-x64/ffmpeg"
+    }
+  }
 }
