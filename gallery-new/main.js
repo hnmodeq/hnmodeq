@@ -377,37 +377,60 @@
         for (int i = 0; i < 4; i++){ v += a * noise(p); p = m * p; a *= 0.5; }
         return v;
       }
-      float field(vec2 p, float t){
-        vec2 q = vec2(fbm(p + vec2(0.0, 0.0) + t * 0.05),
-                      fbm(p + vec2(5.2, 1.3) - t * 0.04));
-        return fbm(p + 2.0 * q);
-      }
+      // Twisted particle ribbon: a distorted ring band (right of centre),
+      // like the blurred form in the original hero. Mouse bends the field
+      // toward the cursor; velocity spreads the chromatic fringe.
       void main(){
         vec2 uv = (gl_FragCoord.xy * 2.0 - u_res) / min(u_res.x, u_res.y);
         vec2 m = u_mouse;
-        vec2 dm = uv - m;
-        float ang = u_vel * 2.4 * exp(-length(dm) * 1.7);
-        float ca2 = cos(ang), sa2 = sin(ang);
-        uv = m + mat2(ca2, -sa2, sa2, ca2) * dm;
         float t = u_time;
-        vec2 center = vec2(sin(t * 0.18) * 0.35 + m.x * 0.22,
-                           cos(t * 0.14) * 0.22 + m.y * 0.18);
-        vec2 dir = normalize(uv - center + vec2(0.0001));
-        float caOff = 0.014 + u_vel * 0.07;
-        float fr = field(uv * 1.35 + dir * caOff, t);
-        float fg = field(uv * 1.35, t);
-        float fb = field(uv * 1.35 - dir * caOff, t);
-        float d = length((uv - center) * vec2(1.0, 1.25));
-        float blob = smoothstep(1.35, 0.25, d + (fg - 0.5) * 1.5);
-        float sparkle = smoothstep(0.74, 0.97, noise(uv * 22.0 + t * 0.6)) * blob;
-        vec3 col = vec3(0.035);
-        col += vec3(fr, fg, fb) * blob * 0.62;
-        col.r += (fr - fg) * blob * 0.55;
-        col.b += (fb - fg) * blob * 0.55;
-        col += vec3(sparkle) * 0.28;
-        float vig = smoothstep(2.4, 0.6, length(uv * vec2(0.85, 1.0)));
-        col *= mix(0.5, 1.0, vig);
-        col += (hash(gl_FragCoord.xy + fract(t) * 100.0) - 0.5) * 0.045;
+        vec2 C = vec2(0.30, 0.03) + m * 0.07 + vec2(sin(t * 0.15) * 0.05, cos(t * 0.12) * 0.04);
+        vec2 p = uv - C;
+        // bend field toward the cursor
+        vec2 dm = uv - m;
+        p += dm * exp(-length(dm) * 2.2) * (0.10 + u_vel * 0.22);
+        float r = length(p);
+        float ang = atan(p.y, p.x) + 0.55 * exp(-r * 1.3) + u_vel * 1.1 * exp(-r * 1.8) + t * 0.025;
+        vec2 tp = vec2(cos(ang), sin(ang)) * r;
+        float f = fbm(tp * 2.1 + vec2(t * 0.045, -t * 0.03));
+        float wob = (f - 0.5) * 0.5;
+        float bandR = 0.50 + wob;
+        float band = smoothstep(0.34, 0.0, abs(r - bandR));
+        float band2 = smoothstep(0.22, 0.0, abs(r - bandR * 0.55 - wob * 0.6));
+        // sparkle particles inside the ribbon (3 samples for RGB fringe)
+        vec2 dir = length(p) > 0.0001 ? p / r : vec2(1.0, 0.0);
+        float ca = 0.012 + u_vel * 0.055;
+        float sp = noise(p * 26.0 + f * 9.0 - vec2(t * 0.35));
+        float spR = noise((p + dir * ca) * 26.0 + f * 9.0 - vec2(t * 0.35));
+        float spB = noise((p - dir * ca) * 26.0 + f * 9.0 - vec2(t * 0.35));
+        float spark = smoothstep(0.60, 0.92, sp);
+        float sparkR = smoothstep(0.60, 0.92, spR);
+        float sparkB = smoothstep(0.60, 0.92, spB);
+        vec3 col = vec3(0.032, 0.032, 0.034);
+        // soft silver cloud of the ribbon
+        col += vec3(0.42, 0.44, 0.47) * band * smoothstep(0.25, 0.85, f) * 0.34;
+        col += vec3(0.30, 0.31, 0.34) * band2 * smoothstep(0.3, 0.9, f) * 0.20;
+        // particles with chromatic split (teal/blue fringe like original)
+        col += vec3(sparkR, spark, sparkB) * band * 0.85;
+        col.b += sparkB * band2 * 0.35;
+        // glass orb on the right: dark disc, rainbow rim, specular dot
+        vec2 O = vec2(0.70, 0.02) + m * 0.055;
+        float dO = length(uv - O);
+        float disc = smoothstep(0.175, 0.155, dO);
+        float rim = smoothstep(0.185, 0.160, dO) - disc;
+        vec3 orbCol = vec3(0.05, 0.05, 0.055);
+        orbCol += vec3(0.10, 0.12, 0.14) * smoothstep(0.16, 0.0, length(uv - O - vec2(-0.05, 0.06)));
+        float spec = smoothstep(0.035, 0.0, length(uv - O - vec2(-0.045, 0.055)));
+        orbCol += vec3(0.55) * spec;
+        float rimShift = sin(atan(uv.y - O.y, uv.x - O.x) * 2.0 + t * 0.2) * 0.5 + 0.5;
+        vec3 rimCol = mix(vec3(0.15, 0.55, 0.75), vec3(0.85, 0.45, 0.15), rimShift);
+        rimCol = mix(rimCol, vec3(0.4, 0.9, 0.6), smoothstep(0.6, 1.0, rimShift) * 0.4);
+        col = mix(col, orbCol, disc * 0.92);
+        col += rimCol * rim * 0.9;
+        // vignette + grain
+        float vig = smoothstep(2.3, 0.55, length(uv * vec2(0.85, 1.0)));
+        col *= mix(0.55, 1.0, vig);
+        col += (hash(gl_FragCoord.xy + fract(t) * 100.0) - 0.5) * 0.04;
         gl_FragColor = vec4(col, 1.0);
       }`;
     function shader(type, src) {
@@ -558,9 +581,9 @@
         const cy = r.top + r.height / 2 - st.y; // undo current lift
         const dx = mouse.x - cx, dy = mouse.y - cy;
         const dist = Math.hypot(dx, dy);
-        const fall = clamp(1 - dist / 220, 0, 1);
-        st.y = lerp(st.y, -12 * fall * fall, 0.12);
-        st.r = lerp(st.r, -7 * fall * (dx >= 0 ? -1 : 1), 0.12);
+        const fall = clamp(1 - dist / 170, 0, 1);
+        st.y = lerp(st.y, -5 * fall * fall, 0.12);
+        st.r = lerp(st.r, -2.5 * fall * (dx >= 0 ? -1 : 1), 0.12);
         wrap.style.transform = `translateY(${st.y}px) rotate(${st.r}deg)`;
       });
     }
