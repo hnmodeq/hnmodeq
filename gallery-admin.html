@@ -35,6 +35,11 @@
         <h2>رزومه و اطلاعات تماس</h2>
         <p class="panel-hint">این اطلاعات در ستون کناری صفحهٔ اصلی (سمت راست) نمایش داده می‌شود: درباره من، اطلاعات تماس و راه‌های ارتباطی. اگر همهٔ فیلدها خالی باشند، ستون کناری پنهان می‌شود.</p>
         <div class="profile-panel-grid">
+        <div class="cv-preview-col">
+          <h3 class="prof-sub">پیش‌نمایش زندهٔ رزومه</h3>
+          <p class="panel-hint">دقیقاً مثل نمایش در سایت؛ روی متن‌ها کلیک کنید و همان‌جا تغییر دهید.</p>
+          <div id="cv-preview" class="profile-sidebar cv-preview"></div>
+        </div>
         <div class="profile-form-col">
         <div class="profile-avatar-edit">
           <img id="profile-preview" class="brand-preview" alt="" hidden>
@@ -79,11 +84,6 @@
           <label>دستاوردها<textarea id="profile-achievements" rows="3" placeholder="هر دستاورد در یک خط"></textarea></label>
         </div>
         </div>
-        <div class="cv-preview-col">
-          <h3 class="prof-sub">پیش‌نمایش زندهٔ رزومه</h3>
-          <p class="panel-hint">دقیقاً مثل نمایش در سایت؛ روی متن‌ها کلیک کنید و همان‌جا تغییر دهید.</p>
-          <div id="cv-preview" class="profile-sidebar cv-preview"></div>
-        </div>
         </div>
       </section>
 
@@ -100,6 +100,17 @@
         <button type="button" id="theme-reset" class="button button--secondary button--small">بازنشانی رنگ‌های پیش‌فرض</button>
       </section>
 
+      
+
+      <section class="admin-panel" id="pool-panel">
+        <div class="pool-head">
+          <div><h2>همه ویدیوها</h2><p id="inventory-status">در حال دریافت فهرست ویدیوها…</p></div>
+          <p class="pool-hint">هر ویدیو همیشه داخل یک بخش نمایش داده می‌شود و ویدیوی جدید خودکار در یک بخش قرار می‌گیرد. برای حذف موقت یک ویدیو از صفحهٔ اصلی از دکمهٔ «مخفی» روی آن استفاده کنید.</p>
+        </div>
+        <div id="pool" class="video-pool dropzone" data-section=""></div>
+        <p id="pool-empty" class="pool-empty" hidden>همهٔ ویدیوها داخل بخش‌ها هستند.</p>
+      </section>
+
       <section class="admin-panel" id="player-panel">
         <h2>تنظیمات نمایش و پخش</h2>
         <div class="player-settings">
@@ -109,15 +120,6 @@
           <label><input type="checkbox" id="set-muted"> شروع پخش‌کننده بدون صدا</label>
         </div>
         <p class="panel-hint">تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه اعمال می‌شوند.</p>
-      </section>
-
-      <section class="admin-panel" id="pool-panel">
-        <div class="pool-head">
-          <div><h2>همه ویدیوها</h2><p id="inventory-status">در حال دریافت فهرست ویدیوها…</p></div>
-          <p class="pool-hint">هر ویدیو همیشه داخل یک بخش نمایش داده می‌شود و ویدیوی جدید خودکار در یک بخش قرار می‌گیرد. برای حذف موقت یک ویدیو از صفحهٔ اصلی از دکمهٔ «مخفی» روی آن استفاده کنید.</p>
-        </div>
-        <div id="pool" class="video-pool dropzone" data-section=""></div>
-        <p id="pool-empty" class="pool-empty" hidden>همهٔ ویدیوها داخل بخش‌ها هستند.</p>
       </section>
 
       <div class="sections-bar"><h2>بخش‌ها</h2><button type="button" id="add-section" class="button button--primary">＋ بخش جدید</button></div>

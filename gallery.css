@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;
 }
 
 /* complete CV column (owner theme colors apply through CSS vars) */
-@media (min-width:901px){.profile-sidebar{max-height:calc(100vh - 48px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--purple) transparent;padding-inline-end:10px}}
+@media (min-width:901px){.profile-sidebar{max-height:calc(100vh - 48px);overflow-y:auto;scrollbar-width:auto;scrollbar-color:var(--purple) transparent;padding-inline-end:14px}}
 .profile-sec{margin-top:22px}
 .profile-sec>h3{font-size:13px;font-weight:800;color:var(--pink);margin:0 0 10px;padding-bottom:7px;border-bottom:1px solid #ffffff14}
 .skill-row{display:grid;gap:5px}
@@ -82,7 +82,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;
 .cv-lines small{color:var(--soft);font-size:11px;white-space:nowrap}
 
 /* CV text-size setting + always-visible sidebar scrollbar */
-.profile-sidebar{--cv-scale:1;scrollbar-width:auto;scrollbar-color:var(--purple) transparent}
+.profile-sidebar{--cv-scale:1;scrollbar-width:auto;scrollbar-color:var(--purple) transparent;scrollbar-gutter:stable}
 .profile-sidebar.cv-sm{--cv-scale:.9}
 .profile-sidebar.cv-lg{--cv-scale:1.13}
 .profile-sidebar::-webkit-scrollbar,.cv-preview::-webkit-scrollbar{width:10px}

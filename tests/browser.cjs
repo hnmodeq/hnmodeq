@@ -167,6 +167,12 @@ const C = require('../gallery-core.js');
   // settings panels sit above the sections management
   assert.equal(await admin.evaluate(() => { const p = document.querySelector('#profile-panel'), pool = document.querySelector('#pool-panel'); return !!(p && pool && (p.compareDocumentPosition(pool) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
   assert.equal(await admin.locator('#cv-preview .profile-name').getAttribute('contenteditable'), 'true');
+  // preview sits on the RIGHT of the resume form (like the CV column on the homepage)
+  assert.equal(await admin.evaluate(() => { const p = document.querySelector('.cv-preview-col').getBoundingClientRect(), f = document.querySelector('.profile-form-col').getBoundingClientRect(); return p.left > f.left; }), true);
+  // preview scrollbar reserves its gutter (never overlaps the text)
+  assert.ok((await admin.locator('#cv-preview').evaluate(el => getComputedStyle(el).scrollbarGutter)).includes('stable'));
+  // display settings live inside the videos area (after the pool, before the sections)
+  assert.equal(await admin.evaluate(() => { const pool = document.querySelector('#pool-panel'), pl = document.querySelector('#player-panel'); return !!(pool && pl && (pool.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
   assert.equal(await admin.locator('html').evaluate(el => el.style.getPropertyValue('--admin-cols')), '6'); // chips mirror homepage columns
   // inline-edit the CV name directly in the live preview + full-resume button text via form
   await admin.locator('#cv-preview .profile-name').click();
