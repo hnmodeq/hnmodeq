@@ -84,3 +84,10 @@
 #save-btn:disabled,#discard-btn:disabled{opacity:.45;cursor:not-allowed}
 .video-chip.chip-arrived{animation:chip-arrive .35s ease}
 @keyframes chip-arrive{from{transform:scale(.9);border-color:#e879f9;background:#e879f91f}to{transform:scale(1)}}
+.profile-edit{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.profile-about-label{grid-column:1 / -1}
+.video-chip{position:relative}
+.video-chip.is-hidden{opacity:.55}
+.video-chip.is-hidden .chip-thumb{filter:grayscale(1)}
+.chip-hidden-badge{position:absolute;top:10px;inset-inline-start:10px;background:#f59e0b;color:#1c1206;font-size:10px;font-weight:800;border-radius:6px;padding:2px 7px;z-index:2}
+@media (max-width:640px){.profile-edit{grid-template-columns:1fr}}

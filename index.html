@@ -29,10 +29,13 @@
   </header>
 
   <main id="gallery-content" class="gallery-main">
-    <section class="gallery-browser" aria-label="مرور ویدیوها">
-      <div class="gallery-grid" id="gallery-grid" aria-live="polite" aria-busy="true"></div>
-      <div class="gallery-empty" id="gallery-empty" hidden><div class="empty-icon" aria-hidden="true">✳</div><h2 id="empty-title">ویدیویی پیدا نشد.</h2><p id="empty-text">یک دسته یا عبارت دیگر را امتحان کنید.</p><button type="button" id="empty-action" class="button button--primary">نمایش همه ویدیوها</button></div>
+    <div class="gallery-layout">
+      <aside class="profile-sidebar" id="profile-sidebar" aria-label="درباره من" hidden></aside>
+      <section class="gallery-browser" aria-label="مرور ویدیوها">
+        <div class="gallery-grid" id="gallery-grid" aria-live="polite" aria-busy="true"></div>
+        <div class="gallery-empty" id="gallery-empty" hidden><div class="empty-icon" aria-hidden="true">✳</div><h2 id="empty-title">ویدیویی پیدا نشد.</h2><p id="empty-text">یک دسته یا عبارت دیگر را امتحان کنید.</p><button type="button" id="empty-action" class="button button--primary">نمایش همه ویدیوها</button></div>
       </section>
+    </div>
   </main>
 
   <dialog class="video-dialog" id="video-dialog" aria-label="پخش ویدیو">

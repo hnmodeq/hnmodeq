@@ -34,7 +34,7 @@
       <section class="admin-panel" id="pool-panel">
         <div class="pool-head">
           <div><h2>همه ویدیوها</h2><p id="inventory-status">در حال دریافت فهرست ویدیوها…</p></div>
-          <p class="pool-hint">ویدیو را بگیرید و داخل بخش موردنظر رها کنید؛ جابه‌جایی فوری انجام می‌شود و بعد از زدن «ذخیره و اعمال» در پایین صفحه، در سایت نمایش داده می‌شود. ویدیوهای بدون بخش در صفحهٔ اول نمایش داده نمی‌شوند.</p>
+          <p class="pool-hint">هر ویدیو همیشه داخل یک بخش نمایش داده می‌شود و ویدیوی جدید خودکار در یک بخش قرار می‌گیرد. برای حذف موقت یک ویدیو از صفحهٔ اصلی از دکمهٔ «مخفی» روی آن استفاده کنید.</p>
         </div>
         <div id="pool" class="video-pool dropzone" data-section=""></div>
         <p id="pool-empty" class="pool-empty" hidden>همهٔ ویدیوها داخل بخش‌ها هستند.</p>
@@ -56,6 +56,22 @@
             <button type="button" id="brand-remove-img" class="button button--secondary" hidden>حذف عکس</button>
             
           </span>
+        </div>
+      </section>
+
+      <section class="admin-panel" id="profile-panel">
+        <h2>رزومه و اطلاعات تماس</h2>
+        <p class="panel-hint">این اطلاعات در ستون کناری صفحهٔ اصلی (سمت راست) نمایش داده می‌شود: درباره من، اطلاعات تماس و راه‌های ارتباطی. اگر همهٔ فیلدها خالی باشند، ستون کناری پنهان می‌شود.</p>
+        <div class="profile-edit">
+          <label>نام و نام خانوادگی<input id="profile-name" maxlength="80"></label>
+          <label>عنوان شغلی<input id="profile-job" maxlength="160"></label>
+          <label class="profile-about-label">درباره من<textarea id="profile-about" rows="3" maxlength="600"></textarea></label>
+          <label>ایمیل<input id="profile-email" type="email" dir="ltr" maxlength="120"></label>
+          <label>موبایل<input id="profile-phone" dir="ltr" maxlength="30"></label>
+          <label>اینستاگرام<input id="profile-instagram" dir="ltr" maxlength="200" placeholder="آیدی یا لینک کامل"></label>
+          <label>لینکدین<input id="profile-linkedin" dir="ltr" maxlength="200" placeholder="آیدی یا لینک کامل"></label>
+          <label>تلگرام<input id="profile-telegram" dir="ltr" maxlength="120" placeholder="آیدی (بدون @)"></label>
+          <label>وب‌سایت<input id="profile-website" dir="ltr" maxlength="200"></label>
         </div>
       </section>
 

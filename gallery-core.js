@@ -12,7 +12,8 @@
     { id: 'ai', name: 'هوش مصنوعی', icon: 'spark', slug: 'ai' },
     { id: 'social', name: 'محتوای اجتماعی', icon: 'social', slug: 'social-media' }
   ];
-  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false };
+  const DEFAULT_PROFILE = { name: 'حسین مدق', jobTitle: 'سرپرست تولید محتوا | تدوین ویدیو | موشن گرافیک', about: 'متخصص تولید محتوای خلاقانه؛ تدوین، موشن، تصویربرداری و کارگردانی — از ۱۴۰۰ تا الان.', email: 'hnmodeq@gmail.com', instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', phone: '', website: '' };
+  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profile: { ...DEFAULT_PROFILE } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -33,11 +34,13 @@
 
   function normalizeState(raw) {
     const state = raw && typeof raw === 'object' ? raw : {};
+    const rawSettings = state.settings && typeof state.settings === 'object' ? state.settings : {};
+    const rawProfile = rawSettings.profile && typeof rawSettings.profile === 'object' ? rawSettings.profile : {};
     return {
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
       items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
-      settings: { ...DEFAULT_SETTINGS, ...(state.settings && typeof state.settings === 'object' ? state.settings : {}) }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: { ...DEFAULT_PROFILE, ...rawProfile } }
     };
   }
 
@@ -50,31 +53,43 @@
     hash ^= hash >>> 16; hash = Math.imul(hash, 0x7feb352d); hash ^= hash >>> 15; hash = Math.imul(hash, 0x846ca68b); hash ^= hash >>> 16;
     return hash >>> 0;
   }
-  // One-time starter layout: until the owner saves from the admin
-  // (settings.sectionsSeeded), top the section list up to four default
-  // sections and deterministically distribute every video without a
-  // valid section among them, so the homepage never renders empty
-  // just because videos are unassigned. Existing valid assignments
-  // are preserved. This is a view-time derivation only; nothing is
-  // persisted until the admin saves.
+  // Starter layout + guarantees, applied view-time on both the
+  // homepage and the admin draft (persisted only when the admin saves,
+  // which stamps settings.layoutVersion = 2 and sectionsSeeded):
+  // - Migration v2 (one-time): the default fourth section is removed
+  //   and its videos move to the third section.
+  // - Fresh start only (never organized, no sections yet): create
+  //   three default sections.
+  // - Every non-hidden video always belongs to a section: videos
+  //   without a valid section (including fresh Blob uploads) are
+  //   deterministically distributed among the existing sections, so
+  //   no visible video is ever left section-less. Hidden videos keep
+  //   their assignment untouched and stay out of the public gallery.
   function seedInitialSections(items, sections, settings) {
-    const list = Array.isArray(items) ? items : [];
-    const secs = (Array.isArray(sections) ? sections : []).map(section => ({ ...section }));
-    if (!list.length || settings?.sectionsSeeded === true) return { sections: secs, items: list };
-    while (secs.length < 4) {
-      const index = secs.length;
-      const [nameFa, nameEn] = DEFAULT_SECTION_NAMES[index] || [`بخش ${index + 1}`, `SECTION ${index + 1}`];
-      let id = `default-section-${index + 1}`;
-      let suffix = 1;
-      while (secs.some(section => section.id === id)) id = `default-section-${index + 1}-${++suffix}`;
-      secs.push({ id, nameFa, nameEn, description: '' });
+    const rawList = Array.isArray(items) ? items : [];
+    let secs = (Array.isArray(sections) ? sections : []).map(section => ({ ...section }));
+    let list = rawList;
+    const version = Number(settings?.layoutVersion) || 0;
+    if (version < 2) {
+      const fourth = secs.find(section => section.id === 'default-section-4');
+      if (fourth) {
+        const third = secs.find(section => section.id === 'default-section-3') || secs.find(section => section.id !== fourth.id);
+        secs = secs.filter(section => section.id !== fourth.id);
+        if (third) list = list.map(item => item.sectionId === fourth.id ? { ...item, sectionId: third.id } : item);
+      }
     }
-    const ids = new Set(secs.map(section => section.id));
-    const seeded = list.map(item => {
-      if (item.sectionId && ids.has(item.sectionId)) return item;
-      return { ...item, sectionId: secs[hashKey(item.key) % secs.length].id };
-    });
-    return { sections: secs, items: seeded };
+    const seeded = settings?.sectionsSeeded === true;
+    if (!seeded && !secs.length && list.length) {
+      secs = DEFAULT_SECTION_NAMES.slice(0, 3).map(([nameFa, nameEn], index) => ({ id: `default-section-${index + 1}`, nameFa, nameEn, description: '' }));
+    }
+    if (secs.length) {
+      const ids = new Set(secs.map(section => section.id));
+      list = list.map(item => {
+        if (item.hidden || (item.sectionId && ids.has(item.sectionId))) return item;
+        return { ...item, sectionId: secs[hashKey(item.key) % secs.length].id };
+      });
+    }
+    return { sections: secs, items: list };
   }
 
   function isVideo(blob) {
@@ -196,5 +211,5 @@
   function uniqueId() { return globalThis.crypto?.randomUUID?.() || `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
   function isHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
 
-  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
+  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, DEFAULT_PROFILE, hashKey, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
 });
