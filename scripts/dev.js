@@ -63,7 +63,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/gallery' || pathname === '/gallery/') return serve('/index.html', req, res); // gallery IS the homepage now (same file as /)
   if (pathname === '/home' || pathname === '/home/') return serve('/home.html', req, res); // previous homepage, preserved
   if (pathname === '/gallery-admin' || pathname === '/gallery-admin/') return serve('/gallery-admin.html', req, res);
-  if (pathname === '/admin') return serve('/admin.html', req, res);
+  if (pathname === '/admin' || pathname === '/admin/') return serve('/gallery-admin.html', req, res);
   if (pathname === '/' || pathname === '/index') return serve('/index.html', req, res);
   if (pathname.startsWith('/.')) return json(res, 404, { error:'Not found' });
   return serve(pathname, req, res);

@@ -2,7 +2,7 @@
   'use strict';
   const C = window.GalleryCore, D = window.GalleryData;
   const $ = selector => document.querySelector(selector);
-  let state = C.normalizeState(), inventory = [], items = [], visible = [], failed = false;
+  let state = C.normalizeState(), inventory = [], items = [], visible = [], failed = false, sectionsView = [];
   let activeKey = '', opener = null, resizeFrame = 0, loadToken = 0, errorRetried = false;
   const grid = $('#gallery-grid'), dialog = $('#video-dialog'), player = $('#gallery-video');
 
@@ -40,7 +40,7 @@
     }
   }
   function render() {
-    const sections = Array.isArray(state.sections) ? state.sections : [];
+    const sections = sectionsView;
     grid.classList.toggle('gallery-grid', !sections.length);
     grid.replaceChildren(); grid.setAttribute('aria-busy', 'false'); grid.style.minHeight = '';
     visible = [];
@@ -88,6 +88,8 @@
     if (inventoryResult.status === 'fulfilled') inventory = inventoryResult.value.videos;
     else { inventory = []; failed = true; }
     items = C.mergeVideos(inventory, state);
+    const seeded = C.seedInitialSections(items, state.sections, state.settings);
+    items = seeded.items; sectionsView = seeded.sections;
     applyBrand();
     render();
     const initial = params(); if (initial.video) openVideo(initial.video, null, true);
@@ -155,5 +157,21 @@
   $('#empty-action').addEventListener('click', () => { if (failed) load(); });
   window.addEventListener('popstate', () => { const value = params(); if (value.video) openVideo(value.video, null, true); else if (dialog.open) dialog.close(); });
   if ('ResizeObserver' in window) new ResizeObserver(scheduleLayout).observe(grid); else window.addEventListener('resize', scheduleLayout);
+  // Live updates: when the admin saves a new state revision, reload
+  // the gallery in place so changes appear without a manual refresh.
+  let liveSignature = '';
+  async function pollLive() {
+    if (dialog.open || document.hidden) return;
+    try {
+      const response = await fetch('/api/gallery?state=1', { cache: 'no-store' });
+      if (!response.ok) return;
+      const value = await response.json();
+      const signature = `${value.revision || 0}|${value.updatedAt || ''}`;
+      if (!liveSignature) { liveSignature = signature; return; }
+      if (signature !== liveSignature) { liveSignature = signature; load(); }
+    } catch { /* offline or state not created yet; keep current gallery */ }
+  }
+  setInterval(pollLive, 15000);
+
   load();
 })();
