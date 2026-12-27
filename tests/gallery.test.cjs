@@ -133,6 +133,11 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(js, /syncScrollFx/); // proportional sidebar scroll sync
   assert.match(js, /cvScrollSync/); // scroll sync behind the admin toggle
   assert.match(js, /cvBackground/); // owner-set CV background color
+  assert.match(js, /cvPadding/); // owner-set CV padding
+  assert.match(js, /cvRadius/); // owner-set CV corner radius
+  assert.match(css, /\.profile-contacts a\{color:var\(--purple\)/); // contact links follow the chosen accent
+  assert.equal(css.includes('#e9d5ff'), false); // no hardcoded lavender contact color
+  assert.equal(css.includes('#e879f9'), false); // no hardcoded magenta contact hover
   assert.match(js, /hiddenSections/); // section visibility respected on the homepage
   assert.match(css, /--purple:#ffcf40/); // production theme baked in: no purple flash before JS loads
   assert.match(home, /hnmodeq-theme/); // pre-paint theme restore from the localStorage cache
@@ -233,6 +238,13 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(C.normalizeState({ settings: { cvScrollSync: 'yes' } }).settings.cvScrollSync, false);
   assert.equal(C.normalizeState({ settings: { cvBackground: '#AABBCC' } }).settings.cvBackground, '#aabbcc');
   assert.equal(C.normalizeState({ settings: { cvBackground: 'red' } }).settings.cvBackground, '');
+  assert.equal(C.normalizeState({}).settings.cvPadding, 20); // CV padding default
+  assert.equal(C.normalizeState({}).settings.cvRadius, 16); // CV corner radius default
+  assert.equal(C.normalizeState({ settings: { cvPadding: 33, cvRadius: 0 } }).settings.cvPadding, 33);
+  assert.equal(C.normalizeState({ settings: { cvPadding: 33, cvRadius: 0 } }).settings.cvRadius, 0); // zero radius respected
+  assert.equal(C.normalizeState({ settings: { cvPadding: 500, cvRadius: -5 } }).settings.cvPadding, 60); // clamped to slider max
+  assert.equal(C.normalizeState({ settings: { cvPadding: 500, cvRadius: -5 } }).settings.cvRadius, 0);
+  assert.equal(C.normalizeState({ settings: { cvPadding: 'x', cvRadius: 'y' } }).settings.cvPadding, 20); // invalid falls back to default
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: 'jobvision.ir/cv/47050951-140900' } } }).settings.profile.fullResumeUrl, 'https://jobvision.ir/cv/47050951-140900'); // bare domain gets https://
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: '/cv.pdf' } } }).settings.profile.fullResumeUrl, '/cv.pdf'); // internal paths untouched
   assert.equal(fresh.settings.cvTextSize, 'md');

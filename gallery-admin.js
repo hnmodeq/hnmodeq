@@ -150,6 +150,16 @@
     preview.style.background = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(C.safe(state.settings.cvBackground)) ? C.safe(state.settings.cvBackground) : '';
     const cvbgInput = document.getElementById('profile-cvbg');
     if (cvbgInput && document.activeElement !== cvbgInput) cvbgInput.value = /^#[0-9a-fA-F]{6}$/.test(C.safe(state.settings.cvBackground)) ? state.settings.cvBackground : (/^#[0-9a-fA-F]{6}$/.test(C.safe((state.settings.theme || {}).surface)) ? state.settings.theme.surface : '#191925');
+    const clampPx = (v, d, max) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : d; };
+    const padNow = clampPx(state.settings.cvPadding, 20, 60), radNow = clampPx(state.settings.cvRadius, 16, 48);
+    preview.style.setProperty('--cv-pad', `${padNow}px`);
+    preview.style.setProperty('--cv-radius', `${radNow}px`);
+    const cvPadInput = document.getElementById('profile-cvpad'), cvPadVal = document.getElementById('profile-cvpad-val');
+    if (cvPadInput && document.activeElement !== cvPadInput) cvPadInput.value = padNow;
+    if (cvPadVal) cvPadVal.textContent = `${padNow}px`;
+    const cvRadInput = document.getElementById('profile-cvradius'), cvRadVal = document.getElementById('profile-cvradius-val');
+    if (cvRadInput && document.activeElement !== cvRadInput) cvRadInput.value = radNow;
+    if (cvRadVal) cvRadVal.textContent = `${radNow}px`;
     const ed = attrs => `contenteditable="true" ${attrs}`;
     const delBtn = (key, i) => `<button type="button" class="cv-del" data-remove-item="${key}" data-idx="${i}" title="حذف" aria-label="حذف">×</button>`;
     const addBtn = (key, label) => `<button type="button" class="cv-add-btn" data-add-item="${key}">+ ${label}</button>`;
@@ -434,6 +444,20 @@
   $('#profile-cvbg-reset')?.addEventListener('click', () => {
     state.settings.cvBackground = '';
     renderCvPreview(true);
+    markDirty();
+  });
+  $('#profile-cvpad')?.addEventListener('input', event => {
+    const v = Number(event.target.value);
+    state.settings.cvPadding = v;
+    const pv = document.getElementById('cv-preview'); if (pv) pv.style.setProperty('--cv-pad', `${v}px`);
+    const lbl = document.getElementById('profile-cvpad-val'); if (lbl) lbl.textContent = `${v}px`;
+    markDirty();
+  });
+  $('#profile-cvradius')?.addEventListener('input', event => {
+    const v = Number(event.target.value);
+    state.settings.cvRadius = v;
+    const pv = document.getElementById('cv-preview'); if (pv) pv.style.setProperty('--cv-radius', `${v}px`);
+    const lbl = document.getElementById('profile-cvradius-val'); if (lbl) lbl.textContent = `${v}px`;
     markDirty();
   });
   const previewEl = document.getElementById('cv-preview');

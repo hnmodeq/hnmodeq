@@ -89,7 +89,7 @@
   // Owner-editable site colors (admin «رنگ‌بندی سایت» panel).
   const DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' };
   const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-  const DEFAULT_SETTINGS = { siteTitle: 'گالری ویدیوها | حسین مدق', columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', cvScrollSync: false, cvBackground: '', profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
+  const DEFAULT_SETTINGS = { siteTitle: 'گالری ویدیوها | حسین مدق', columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', cvScrollSync: false, cvBackground: '', cvPadding: 20, cvRadius: 16, profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -104,6 +104,7 @@
     social: ['social', 'instagram', 'reel', 'short', 'اجتماعی', 'اینستاگرام', 'tiktok']
   };
   const safe = (value, fallback = '') => typeof value === 'string' ? value.trim() : fallback;
+  const pxNum = (value, fallback, max) => { const n = Number(value); return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : fallback; };
   const fa = value => String(value ?? '').replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   const normalize = value => String(value ?? '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').toLocaleLowerCase('fa').trim();
@@ -157,7 +158,7 @@
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
       items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
-      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle, cvScrollSync: rawSettings.cvScrollSync === true, cvBackground: HEX_COLOR.test(String(rawSettings.cvBackground || '')) ? String(rawSettings.cvBackground).toLowerCase() : '' }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle, cvScrollSync: rawSettings.cvScrollSync === true, cvBackground: HEX_COLOR.test(String(rawSettings.cvBackground || '')) ? String(rawSettings.cvBackground).toLowerCase() : '', cvPadding: pxNum(rawSettings.cvPadding, 20, 60), cvRadius: pxNum(rawSettings.cvRadius, 16, 48) }
     };
   }
 
