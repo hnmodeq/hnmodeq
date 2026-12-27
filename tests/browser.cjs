@@ -36,6 +36,11 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#profile-toggle').isVisible(), false);
   assert.equal(await page.locator('.gallery-header').count(), 0);
   assert.equal(await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+  // complete CV: structured skills with levels, languages, work history from the PDF
+  assert.ok((await page.locator('#profile-sidebar').textContent()).includes('DaVinci Resolve'));
+  assert.ok((await page.locator('#profile-sidebar').textContent()).includes('پیشرفته'));
+  assert.equal(await page.locator('.profile-sec', { hasText: 'سوابق کاری' }).locator('.cv-item').count(), 5);
+  assert.equal(await page.locator('.profile-sec', { hasText: 'تحصیلات' }).locator('.cv-item').count(), 2);
   // hover preview: muted video starts playing over the poster, stops on leave
   await page.locator('.gallery-card').first().hover();
   await page.waitForFunction(() => { const card = document.querySelector('.gallery-card'); const video = card?.querySelector('.card-hover-video'); return card?.classList.contains('is-previewing') && video && video.readyState >= 2 && video.currentTime > 0.4; }, null, { timeout: 20000 });
@@ -155,6 +160,18 @@ const C = require('../gallery-core.js');
   // English section subtitles are gone entirely
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.section-name-en').count(), 0);
+  // structured CV editors + site color panel
+  assert.ok(await admin.locator('#prof-skills .pair-row').count() >= 5);
+  assert.equal(await admin.locator('#prof-experiences .exp-card').count(), 5);
+  assert.equal(await admin.locator('#theme-panel').isVisible(), true);
+  await admin.locator('#prof-skills .pair-name').first().fill('TestSkillXYZ');
+  await admin.evaluate(() => { const el = document.querySelector('#theme-accent'); el.value = '#2563eb'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.equal(await admin.locator('#save-btn').isDisabled(), false);
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.theme?.accent === '#2563eb' && (v.data?.settings?.profile?.skills || []).some(skill => skill.name === 'TestSkillXYZ'); }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--purple').trim()), '#2563eb');
+  assert.ok((await page.locator('#profile-sidebar').textContent()).includes('TestSkillXYZ'));
   // add a section (draft) and save
   await admin.locator('#add-section').click();
   await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });

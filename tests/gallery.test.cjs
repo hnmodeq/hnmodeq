@@ -100,7 +100,13 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.equal(adminHtml.includes('id="brand-panel"'), false);
   assert.match(adminHtml, /id="profile-file"/);
   assert.match(adminHtml, /id="profile-location"/);
-  assert.match(adminHtml, /id="profile-skills"/);
+  assert.match(adminHtml, /id="prof-skills"/);
+  assert.match(adminHtml, /id="prof-experiences"/);
+  assert.match(adminHtml, /id="theme-accent"/);
+  assert.match(adminJs, /data-prof-add/);
+  assert.match(adminJs, /renderThemeSettings/);
+  assert.match(adminJs, /profileVersion: 2/);
+  assert.match(js, /applyTheme/);
   assert.match(adminJs, /saveNow/);
   assert.match(adminJs, /discardChanges/);
   assert.match(adminJs, /moveChipDom/);
@@ -173,12 +179,27 @@ test('profile defaults merge under saved profile values', () => {
   // PDF-filled defaults (public fields only)
   assert.equal(fresh.settings.profile.phone, '09365858089');
   assert.equal(fresh.settings.profile.location, 'کرج، گوهردشت');
-  assert.ok(fresh.settings.profile.skills.includes('Premiere'));
+  assert.ok(fresh.settings.profile.skills.some(skill => skill.name.includes('Premiere')));
+  assert.equal(fresh.settings.profile.experiences.length, 5);
+  assert.equal(fresh.settings.profile.education.length, 2);
+  assert.ok(fresh.settings.profile.courses.length >= 5);
+  assert.equal(fresh.settings.profile.languages[0].name, 'انگلیسی');
+  assert.equal(fresh.settings.theme.accent, '#a54cff');
   assert.ok(fresh.settings.profile.about.includes('۱۶۵'));
   // empty stored fields fall back to the PDF defaults only before profileVersion=1;
   // afterwards an explicitly cleared field stays cleared
   const cleared = C.normalizeState({ settings: { profileVersion: 1, profile: { phone: '' } } });
   assert.equal(cleared.settings.profile.phone, '');
+  // pre-v2 saves: comma skills string converts to structured v2 and
+  // list fields fill from the PDF defaults
+  const v1 = C.normalizeState({ settings: { profileVersion: 1, profile: { skills: 'Premiere Pro, After Effects' } } });
+  assert.deepEqual(v1.settings.profile.skills, [{ name: 'Premiere Pro', level: '' }, { name: 'After Effects', level: '' }]);
+  assert.equal(v1.settings.profile.experiences.length, 5);
+  // v2 saves keep intentionally cleared lists; invalid theme colors fall back
+  const v2 = C.normalizeState({ settings: { profileVersion: 2, profile: { languages: [] }, theme: { accent: 'red', background: '#ABCDEF' } } });
+  assert.equal(v2.settings.profile.languages.length, 0);
+  assert.equal(v2.settings.theme.accent, '#a54cff');
+  assert.equal(v2.settings.theme.background, '#abcdef');
 });
 
 test('api exposes codec probe and HEVC-to-H264 transcode', () => {

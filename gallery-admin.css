@@ -98,3 +98,22 @@
 .chip-actions{display:flex;gap:5px}
 .chip-actions .chip-btn{flex:1}
 @media (max-width:640px){.video-chip{width:calc(50% - 6px)}}
+
+/* CV list editors + theme color panel */
+.prof-sub{font-size:14px;font-weight:800;margin:22px 0 10px;color:#e9d5ff}
+.prof-list{display:grid;gap:8px;margin-bottom:10px}
+.prof-empty{font-size:12px;color:#8f87a8;margin:0}
+.pair-row{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.pair-row .pair-name{flex:1 1 180px;min-width:140px}
+.pair-row .pair-level{flex:0 1 160px;min-width:120px}
+.pair-row .row-input{flex:1 1 150px;min-width:120px}
+.exp-card{border:1px solid #ffffff14;border-radius:12px;padding:10px;display:grid;gap:8px;background:#ffffff06}
+.exp-bullets{width:100%;resize:vertical}
+.profile-lines{grid-template-columns:1fr;margin-top:16px}
+.profile-lines textarea{width:100%;resize:vertical}
+.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:14px}
+.theme-grid label{display:grid;gap:6px;font-size:12.5px;font-weight:700}
+.theme-ctrl{display:flex;gap:8px;align-items:center}
+.theme-ctrl input[type=color]{width:52px;height:38px;padding:2px;cursor:pointer;flex:none}
+.theme-ctrl input[type=text]{flex:1;min-width:0}
+[data-prof-add]{margin-bottom:4px}
