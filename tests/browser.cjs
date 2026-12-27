@@ -182,6 +182,8 @@ const C = require('../gallery-core.js');
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--purple').trim()), '#2563eb');
   assert.ok((await page.locator('#profile-sidebar').textContent()).includes('TestSkillXYZ'));
+  const chipBorder = await page.locator('.skill-chip').first().evaluate(el => getComputedStyle(el).borderTopColor);
+  assert.ok(chipBorder.includes('0.145098') && chipBorder.includes('0.388235'), chipBorder); // skill tags follow the chosen accent (#2563eb = rgb 37,99,235)
   assert.equal(await page.locator('.profile-name').textContent(), 'نام پریویو'); // edited inline in the admin preview
   assert.ok((await page.locator('.profile-full').textContent()).includes('رزومهٔ کامل من'));
   // drag-reorder inside the first section: first chip moves below the second, order persists
