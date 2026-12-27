@@ -7,20 +7,68 @@
   <script src="/gallery-core.js" defer></script><script src="/gallery-data.js" defer></script><script src="/gallery-upload.js" defer></script><script src="/gallery-admin.js" defer></script>
 </head>
 <body class="admin-page">
-  <header class="gallery-header"><div class="gallery-header-inner"><a class="gallery-brand" href="/" aria-label="بازگشت به گالری"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span><span><strong>حسین مدق<span>.</span></strong><small>HNMODEQ STUDIO</small></span></a><nav class="gallery-nav" aria-label="مدیریت"><a href="/">مشاهده گالری ↗</a><button type="button" id="logout" class="nav-admin" hidden>خروج از حساب</button></nav></div></header>
-  <main class="admin-main">
-    <section class="admin-heading"><div><span class="admin-kicker"><i></i> GALLERY CONTROL / 01</span><h1>مدیریت <span>گالری</span><i>.</i></h1><p>ویدیوها، دسته‌بندی‌ها و ظاهر گالری؛ همه در اختیار شما.</p></div><div id="admin-status" class="admin-status" hidden><i></i><span>وارد شده به‌عنوان مالک</span></div></section>
+  <header class="gallery-header"><div class="gallery-header-inner"><a class="gallery-brand" href="/" aria-label="بازگشت به گالری"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span><span><strong>حسین مدق<span>.</span></strong><small>HNMODEQ STUDIO</small></span></a><nav class="gallery-nav" aria-label="مدیریت"><a href="/">مشاهده گالری ↗</a><button type="button" id="logout" class="nav-admin" hidden>خروج</button></nav></div></header>
 
-    <section id="login-panel" class="admin-login admin-panel"><div class="login-symbol" aria-hidden="true">✳</div><h2>ورود مالک</h2><p>برای مدیریت گالری با حساب مالک سایت وارد شوید.</p><form id="login-form"><label>ایمیل<input id="login-email" type="email" autocomplete="username" placeholder="you@example.com" required dir="ltr"></label><label>رمز عبور<input id="login-password" type="password" autocomplete="current-password" required></label><button type="submit" class="button button--primary">ورود به مدیریت</button><button type="button" id="signup" class="button button--ghost">ثبت‌نام با ایمیل مالک</button><p id="login-error" class="form-error" role="alert" hidden></p></form><p class="login-note">مدیریت فقط برای حساب مالک سایت مجاز است.</p></section>
+  <main class="admin-main">
+    <section class="admin-heading"><div><h1>مدیریت <span>گالری</span><i>.</i></h1><p>بخش‌ها را بسازید و ویدیوها را با کشیدن داخل آن‌ها بچینید.</p></div><div id="admin-status" class="admin-status" hidden><i></i><span>وارد شده به‌عنوان مدیر</span></div></section>
+
+    <section id="login-panel" class="admin-panel">
+      <h2>ورود مدیریت</h2>
+      <form id="login-form">
+        <label>نام کاربری<input id="login-username" name="username" type="text" autocomplete="username" placeholder="admin" dir="ltr" required></label>
+        <label>رمز عبور<input id="login-password" name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="button button--primary">ورود به مدیریت</button>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+      </form>
+    </section>
 
     <div id="admin-workspace" hidden>
-      <nav class="admin-tabs" aria-label="بخش‌های مدیریت"><button type="button" data-tab="videos" class="is-active">ویدیوها <span id="video-tab-count">۰</span></button><button type="button" data-tab="settings">تنظیمات</button></nav>
-      <section id="tab-videos" class="admin-tab">
-        <div class="admin-panel video-controls"><div><h2>ویدیوهای گالری</h2><p id="inventory-status">در حال دریافت فهرست Vercel Blob…</p></div><div class="control-actions"><button type="button" id="refresh-inventory" class="button button--secondary">↻ به‌روزرسانی</button><button type="button" id="from-blob" class="button button--secondary">انتخاب از Blob</button><button type="button" id="transcode-all" class="button button--secondary">بهینه‌سازی همه ویدیوها</button><button type="button" id="add-video" class="button button--primary">＋ افزودن ویدیو</button></div></div>
-        <div class="admin-panel bulk-panel"><div class="admin-search"><input id="admin-search" type="search" placeholder="جست‌وجو در ویدیوها…" aria-label="جست‌وجوی مدیریت"><select id="admin-visibility" aria-label="فیلتر نمایش"><option value="all">همه وضعیت‌ها</option><option value="visible">نمایش‌داده‌شده</option><option value="hidden">مخفی</option><option value="removed">حذف از گالری</option></select></div><div class="bulk-actions"><label><input id="select-all" type="checkbox"> انتخاب همه</label><span id="selected-count">۰ انتخاب شده</span><button type="button" id="bulk-hide" class="button button--secondary button--small">مخفی کردن</button><button type="button" id="bulk-show" class="button button--secondary button--small">نمایش</button></div></div>
-        <div id="admin-videos" class="admin-video-list" aria-live="polite"></div><div id="admin-empty" class="admin-panel admin-empty" hidden>ویدیویی پیدا نشد.</div>
+      <div class="admin-toolbar-bar admin-panel">
+        <label class="admin-search">جست‌وجو در ویدیوها<input id="admin-search" type="search" placeholder="نام ویدیو را بنویسید…"></label>
+        <span class="bar-actions">
+          <button type="button" id="transcode-all" class="button button--secondary">بهینه‌سازی همه ویدیوها</button>
+          <button type="button" id="add-video" class="button button--primary">افزودن ویدیو</button>
+        </span>
+      </div>
+
+      <section class="admin-panel" id="pool-panel">
+        <div class="pool-head">
+          <div><h2>همه ویدیوها</h2><p id="inventory-status">در حال دریافت فهرست ویدیوها…</p></div>
+          <p class="pool-hint">ویدیو را بگیرید و داخل یک بخش رها کنید. ویدیوهای بدون بخش در صفحهٔ اول نمایش داده نمی‌شوند.</p>
+        </div>
+        <div id="pool" class="video-pool dropzone" data-section=""></div>
+        <p id="pool-empty" class="pool-empty" hidden>همهٔ ویدیوها داخل بخش‌ها هستند.</p>
       </section>
-      <section id="tab-settings" class="admin-tab" hidden><form id="settings-form" class="admin-panel settings-form"><h2>تنظیمات گالری</h2><p>این تنظیمات برای همه بازدیدکنندگان اعمال می‌شود.</p><div class="settings-grid"><label>تعداد ستون در دسکتاپ<select name="columns"><option value="3">۳ ستون</option><option value="4">۴ ستون</option><option value="5">۵ ستون</option><option value="6">۶ ستون</option></select></label><label>مرتب‌سازی پیش‌فرض<select name="sort"><option value="featured">پیشنهادی / منتخب‌ها</option><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="title">نام ویدیو</option><option value="manual">ترتیب دستی</option></select></label></div><div class="settings-checks"><label><input type="checkbox" name="autoplay"> پخش خودکار هنگام باز کردن لینک مستقیم ویدیو</label><label><input type="checkbox" name="loop"> تکرار خودکار ویدیو</label><label><input type="checkbox" name="muted"> شروع پخش‌کننده بدون صدا</label></div><button type="submit" class="button button--primary">ذخیره تنظیمات</button></form></section>
+
+      <div class="sections-bar"><h2>بخش‌ها</h2><button type="button" id="add-section" class="button button--primary">＋ بخش جدید</button></div>
+      <div id="sections"></div>
+
+      <section class="admin-panel" id="brand-panel">
+        <h2>تصویر و عنوان بالای صفحه</h2>
+        <p class="panel-hint">عکس پروفایل، عنوان فارسی و عنوان انگلیسی سربرگ سایت.</p>
+        <div class="brand-edit">
+          <img id="brand-preview" class="brand-preview" alt="" hidden>
+          <span id="brand-preview-mark" class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span>
+          <label>عنوان فارسی<input id="brand-fa" maxlength="60" placeholder="حسین مدق"></label>
+          <label>عنوان انگلیسی<input id="brand-en" maxlength="60" dir="ltr" placeholder="HNMODEQ STUDIO"></label>
+          <label>تصویر پروفایل<input id="brand-file" type="file" accept="image/*"></label>
+          <span class="brand-actions">
+            <button type="button" id="brand-remove-img" class="button button--secondary" hidden>حذف عکس</button>
+            <button type="button" id="brand-save" class="button button--primary">ذخیره عنوان و تصویر</button>
+          </span>
+        </div>
+      </section>
+
+      <section class="admin-panel" id="player-panel">
+        <h2>تنظیمات نمایش و پخش</h2>
+        <div class="player-settings">
+          <label>تعداد ستون در دسکتاپ<select id="set-columns"><option value="3">۳ ستون</option><option value="4">۴ ستون</option><option value="5">۵ ستون</option><option value="6">۶ ستون</option></select></label>
+          <label><input type="checkbox" id="set-autoplay"> پخش خودکار هنگام باز کردن لینک مستقیم ویدیو</label>
+          <label><input type="checkbox" id="set-loop"> تکرار خودکار ویدیو در پخش‌کننده</label>
+          <label><input type="checkbox" id="set-muted"> شروع پخش‌کننده بدون صدا</label>
+        </div>
+        <button type="button" id="player-save" class="button button--primary">ذخیره تنظیمات</button>
+      </section>
     </div>
   </main>
 

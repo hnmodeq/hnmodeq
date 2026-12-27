@@ -8,21 +8,15 @@ const C = require('../gallery-core.js');
 (async () => {
   const base = process.env.GALLERY_TEST_URL || 'http://127.0.0.1:3000';
   fs.mkdirSync(path.join(__dirname, '..', '.cache'), { recursive: true });
+  fs.rmSync(path.join(__dirname, '..', '.cache', 'gallery-state.json'), { force: true });
   const libs = await require('@sparticuz/chromium/build/lambdafs.js').default.inflate(path.join(path.dirname(require.resolve('@sparticuz/chromium/package.json')), 'bin', 'al2023.tar.br'));
   process.env.LD_LIBRARY_PATH = [path.join(libs, 'lib'), process.env.LD_LIBRARY_PATH].filter(Boolean).join(':');
   const browser = await chromium.launch({ executablePath: await binary.executablePath(), args: binary.args, headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, locale: 'fa-IR' });
-  let remote = { categories: C.DEFAULT_CATEGORIES, items: {}, settings: {} }, revision = 0;
+  // Legacy Supabase state is only a read fallback now; answer fast-404 so
+  // loadState falls back to clean defaults (the dev server serves Blob state).
+  await context.route('https://jspgikjakrqhvkgrkdku.supabase.co/**', route => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
   const errors = [];
-  await context.route('https://jspgikjakrqhvkgrkdku.supabase.co/**', async route => {
-    const request = route.request(); const url = new URL(request.url());
-    if (url.pathname.startsWith('/auth/v1/token')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: 'test-token', refresh_token: 'test-refresh', expires_in: 3600, user: { email: 'hnmodeq@gmail.com' } }) });
-    if (url.pathname.startsWith('/rest/v1/gallery_data')) {
-      if (request.method() === 'PATCH') { const data = request.postDataJSON(); remote = data.data; revision = data.revision; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, data: remote, revision }]) }); }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, data: remote, revision }]) });
-    }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-  });
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${base}/`, { waitUntil: 'networkidle' }); // gallery IS the homepage now
   await page.waitForSelector('.gallery-card');
@@ -65,31 +59,64 @@ const C = require('../gallery-core.js');
   await page.locator('.gallery-card').last().scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   
-  const admin = await context.newPage(); admin.on('pageerror', error => errors.push(error.message));
+  const admin = await context.newPage(); admin.on('pageerror', error => errors.push(error.message)); admin.on('dialog', d => d.accept());
+  const stateJson = async () => { const r = await fetch(`${base}/api/gallery?state=1`); return r.ok ? r.json() : null; };
   await admin.goto(`${base}/gallery-admin`, { waitUntil: 'networkidle' });
   assert.equal(await admin.locator('#login-panel').isVisible(), true);
-  await admin.locator('#login-email').fill('hnmodeq@gmail.com'); await admin.locator('#login-password').fill('test-password'); await admin.locator('#login-form button[type=submit]').click();
-  await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('.admin-video');
+  assert.equal(await admin.locator('#login-email, #signup, [data-tab]').count(), 0);
+  await admin.locator('#login-username').fill('admin'); await admin.locator('#login-password').fill('wrong-pass');
+  await admin.locator('#login-form button[type=submit]').click();
+  await admin.waitForSelector('#login-error:not([hidden])');
+  await admin.locator('#login-password').fill('password'); // local dev credentials (admin / password)
+  await admin.locator('#login-form button[type=submit]').click();
+  await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('#pool .video-chip');
+  assert.equal(await admin.locator('#pool .video-chip').count(), 11);
   assert.equal(await admin.locator('#transcode-all').count(), 1);
-  assert.equal(await admin.locator('.admin-video').count(), 11);
-  assert.equal(await admin.locator('[data-tab=categories]').count(), 0);
-  await admin.locator('[data-tab=videos]').click(); await admin.locator('.admin-video').first().locator('[data-toggle]').click(); await admin.waitForFunction(() => document.querySelector('.admin-video .status').textContent === 'مخفی');
-  assert.equal(remote.items['demo-1.mp4'].hidden, true);
-  await admin.locator('.admin-video').first().locator('[data-toggle]').click(); await admin.waitForFunction(() => document.querySelector('.admin-video .status').textContent === 'نمایش');
-  assert.equal(remote.items['demo-1.mp4'].hidden, false);
-  await admin.locator('.admin-video').first().locator('[data-edit]').click();
-  assert.equal(await admin.locator('#video-form [name=aspect]').count(), 0);
-  assert.equal(await admin.locator('#video-form [name=categories], #video-form [name=description]').count(), 0);
-  await admin.locator('#video-form button[type=submit]').click(); await admin.waitForFunction(() => !document.querySelector('#admin-dialog').open);
-  assert.equal(remote.items['demo-1.mp4'].aspect, 'portrait');
-  await admin.locator('[data-tab=settings]').click(); await admin.locator('[name=loop]').check(); await admin.locator('[name=autoplay]').uncheck(); await admin.locator('#settings-form button[type=submit]').click(); await admin.waitForFunction(() => !document.querySelector('#settings-form button').disabled); assert.equal(remote.settings.loop, true); assert.equal(remote.settings.autoplay, false);
-  assert.equal(await admin.locator('#settings-form [name=showSearch], #settings-form [name=showTitles], #settings-form [name=title], #settings-form [name=subtitle], #settings-form [name=autoPreview]').count(), 0);
+  await admin.locator('#add-section').click();
+  await admin.waitForSelector('.section-block');
+  await admin.locator('.sec-name-fa').fill('بخش تست');
+  await admin.locator('.sec-name-en').fill('TEST SECTION');
+  await admin.locator('.sec-desc').fill('توضیح بخش تست');
+  await admin.locator('.sec-desc').blur();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 1 && v.data.sections[0].nameFa === 'بخش تست' && v.data.sections[0].description === 'توضیح بخش تست'; }, null, { timeout: 15000 });
+  const sectionId = (await stateJson()).data.sections[0].id;
+  await admin.evaluate(() => {
+    const chip = document.querySelector('#pool .video-chip');
+    const zone = document.querySelector('.section-videos.dropzone');
+    const dt = new DataTransfer();
+    chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    zone.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    chip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+  });
+  await admin.waitForSelector('.section-videos .video-chip');
+  assert.equal(await admin.locator('.section-videos .video-chip').count(), 1);
+  assert.equal(await admin.locator('#pool .video-chip').count(), 10);
+  await admin.locator('#pool .video-chip .move-select').first().selectOption(sectionId);
+  await admin.waitForFunction(() => document.querySelectorAll('.section-videos .video-chip').length === 2, null, { timeout: 15000 });
   await admin.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-admin.png'), fullPage: true });
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-section .gallery-card');
+  assert.equal(await page.locator('.gallery-section').count(), 1);
+  assert.equal(await page.locator('.section-name').first().textContent(), 'بخش تست');
+  assert.equal(await page.locator('.gallery-section .gallery-card').count(), 2);
+  await admin.locator('#brand-fa').fill('برند تست');
+  await admin.locator('#brand-en').fill('TEST BRAND');
+  await admin.locator('#brand-save').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.brandFa === 'برند تست'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('#brand-fa').textContent(), 'برند تست');
+  assert.equal(await page.locator('#brand-en').textContent(), 'TEST BRAND');
+  await admin.locator('#set-loop').check();
+  await admin.locator('#player-save').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.loop === true; }, null, { timeout: 15000 });
+  await admin.locator('[data-sec-delete]').click();
+  await admin.waitForFunction(() => document.querySelectorAll('#pool .video-chip').length === 11, null, { timeout: 15000 });
+  assert.equal(await admin.locator('.section-block').count(), 0);
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.gallery-card .card-preview').count(), 0);
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
-  await browser.close(); console.log('Browser tests passed: clean gallery home, player, mobile and admin CRUD.');
+  await browser.close(); console.log('Browser tests passed: clean gallery home, sections, player, mobile and lean admin.');
 })().catch(error => { console.error(error); process.exit(1); });
