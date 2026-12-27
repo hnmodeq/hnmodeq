@@ -99,7 +99,7 @@ const C = require('../gallery-core.js');
   assert.equal(await admin.locator('#save-btn').isDisabled(), true);
   assert.equal(await admin.locator('#discard-btn').isDisabled(), true);
   assert.equal(await admin.locator('#transcode-all').count(), 0); // bulk toolbar removed from the panel
-  assert.equal(await admin.locator('.admin-heading, #admin-status, .gallery-nav, .admin-toolbar-bar').count(), 0); // extra chrome removed
+  assert.equal(await admin.locator('.admin-heading, #admin-status, .gallery-nav, .admin-toolbar-bar, .gallery-header').count(), 0); // extra chrome (incl. the admin header) removed
   // drag & drop: the chip visibly lands in the target section BEFORE any save
   const draggedKey = await admin.locator('.section-block').first().locator('.video-chip').first().getAttribute('data-key');
   const dropSectionId = await admin.locator('.section-block').nth(1).getAttribute('data-section-id');
@@ -227,6 +227,22 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('.profile-name').textContent(), 'نام پریویو'); // edited inline in the admin preview
   assert.ok((await page.locator('.profile-full').textContent()).includes('رزومهٔ کامل من'));
   assert.ok((await page.locator('.profile-sidebar').innerText()).includes('متای تست دوره')); // course meta edit persisted
+  // CV background color: picker applies live in the preview, persists, and recolors the homepage sidebar
+  await admin.evaluate(() => { const el = document.querySelector('#profile-cvbg'); el.value = '#112233'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.equal(await admin.locator('#cv-preview').evaluate(el => el.style.background), 'rgb(17, 34, 51)');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.cvBackground === '#112233'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(17, 34, 51)');
+  await admin.locator('#profile-cvbg-reset').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !v.data?.settings?.cvBackground; }, null, { timeout: 15000 });
+  // bare-domain resume links get https:// instead of resolving under our own domain
+  await admin.locator('#cv-fullurl').fill('jobvision.ir/cv/47050951-140900');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.fullResumeUrl === 'jobvision.ir/cv/47050951-140900'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.profile-full').getAttribute('href'), 'https://jobvision.ir/cv/47050951-140900');
   // drag-reorder inside the first section: first chip moves below the second, order persists
   const reorder = await admin.evaluate(() => {
     const zone = document.querySelector('.section-block .section-videos');
@@ -309,22 +325,35 @@ const C = require('../gallery-core.js');
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   await page.keyboard.press('Escape');
-  // desktop: sidebar scroll follows page scroll proportionally; back-to-top appears and works
+  // desktop: sidebar scroll sync is OFF by default; back-to-top appears after scrolling and works
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
-  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  await page.waitForTimeout(700);
-  const syncRatios = await page.evaluate(() => {
+  const readRatios = () => page.evaluate(() => {
     const aside = document.querySelector('#profile-sidebar');
     const pageMax = document.documentElement.scrollHeight - innerHeight;
     const sideMax = aside.scrollHeight - aside.clientHeight;
     return { page: pageMax > 0 ? scrollY / pageMax : 0, side: sideMax > 0 ? aside.scrollTop / sideMax : 0 };
   });
-  assert.ok(syncRatios.page > 0.9, `page scrolled to bottom (${syncRatios.page})`);
-  assert.ok(Math.abs(syncRatios.page - syncRatios.side) < 0.05, `sidebar mirrors page scroll progress (${syncRatios.side} vs ${syncRatios.page})`);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(700);
+  const offRatios = await readRatios();
+  assert.ok(offRatios.page > 0.9, `page scrolled to bottom (${offRatios.page})`);
+  assert.equal(offRatios.side, 0); // sync disabled: the sidebar stays put
   assert.equal(await page.locator('#to-top.is-visible').count(), 1);
   await page.locator('#to-top').click();
   await page.waitForFunction(() => scrollY < 50, null, { timeout: 8000 });
+  // enabling the toggle in the admin display settings turns proportional sync on
+  await admin.locator('#set-cvscrollsync').check();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.cvScrollSync === true; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(700);
+  const onRatios = await readRatios();
+  assert.ok(Math.abs(onRatios.page - onRatios.side) < 0.05, `sidebar mirrors page scroll progress (${onRatios.side} vs ${onRatios.page})`);
+  await admin.locator('#set-cvscrollsync').uncheck();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.cvScrollSync !== true; }, null, { timeout: 15000 });
   assert.deepEqual(errors, []);
   await browser.close(); console.log('Browser tests passed: clean gallery home, sections, player, mobile and lean admin.');
 })().catch(error => { console.error(error); process.exit(1); });

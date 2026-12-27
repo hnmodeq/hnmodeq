@@ -113,7 +113,7 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminHtml, /id="profile-cvsize"/);
   assert.ok(adminHtml.indexOf('id="profile-panel"') < adminHtml.indexOf('id="player-panel"')); // settings above sections
   assert.ok(adminHtml.indexOf('id="player-panel"') < adminHtml.indexOf('class="sections-bar"')); // display settings sit inside the videos area
-  for (const gone of ['id="pool-panel"', 'id="admin-search"', 'id="transcode-all"', 'id="add-video"', 'id="admin-status"', 'id="logout"', 'admin-heading', 'gallery-nav']) assert.equal(adminHtml.includes(gone), false, `admin must not contain ${gone}`);
+  for (const gone of ['id="pool-panel"', 'id="admin-search"', 'id="transcode-all"', 'id="add-video"', 'id="admin-status"', 'id="logout"', 'admin-heading', 'gallery-nav', 'gallery-header']) assert.equal(adminHtml.includes(gone), false, `admin must not contain ${gone}`);
   assert.match(adminJs, /renderCvPreview/);
   assert.match(adminJs, /persistZoneOrder/);
   assert.match(adminJs, /applyAdminTheme/);
@@ -131,6 +131,8 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(home, /id="to-top"/); // desktop back-to-top button
   assert.match(js, /profile-close/); // mobile sidebar close button
   assert.match(js, /syncScrollFx/); // proportional sidebar scroll sync
+  assert.match(js, /cvScrollSync/); // scroll sync behind the admin toggle
+  assert.match(js, /cvBackground/); // owner-set CV background color
   assert.match(js, /hiddenSections/); // section visibility respected on the homepage
   assert.match(css, /--purple:#ffcf40/); // production theme baked in: no purple flash before JS loads
   assert.match(home, /hnmodeq-theme/); // pre-paint theme restore from the localStorage cache
@@ -226,6 +228,13 @@ test('profile defaults merge under saved profile values', () => {
   assert.deepEqual(legacyProfile.hiddenSections, ['education']);
   assert.deepEqual(legacyProfile.hiddenContacts, ['email']);
   assert.deepEqual(legacyProfile.extraContacts, [{ label: 'واتساپ', value: '0912' }]);
+  assert.equal(C.normalizeState({}).settings.cvScrollSync, false); // scroll sync off by default
+  assert.equal(C.normalizeState({ settings: { cvScrollSync: true } }).settings.cvScrollSync, true);
+  assert.equal(C.normalizeState({ settings: { cvScrollSync: 'yes' } }).settings.cvScrollSync, false);
+  assert.equal(C.normalizeState({ settings: { cvBackground: '#AABBCC' } }).settings.cvBackground, '#aabbcc');
+  assert.equal(C.normalizeState({ settings: { cvBackground: 'red' } }).settings.cvBackground, '');
+  assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: 'jobvision.ir/cv/47050951-140900' } } }).settings.profile.fullResumeUrl, 'https://jobvision.ir/cv/47050951-140900'); // bare domain gets https://
+  assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: '/cv.pdf' } } }).settings.profile.fullResumeUrl, '/cv.pdf'); // internal paths untouched
   assert.equal(fresh.settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'huge' } }).settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'lg' } }).settings.cvTextSize, 'lg');
