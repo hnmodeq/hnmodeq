@@ -74,6 +74,10 @@
     if (kind === 'website') return `https://${text}`;
     return '';
   }
+  function applySiteTitle() {
+    const title = C.safe(state.settings && state.settings.siteTitle);
+    if (title) document.title = title;
+  }
   function applyTheme() {
     const theme = (state.settings && state.settings.theme) || {};
     const valid = value => /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(value || ''));
@@ -199,6 +203,7 @@
     const seeded = C.seedInitialSections(items, state.sections, state.settings);
     items = seeded.items; sectionsView = seeded.sections;
     applyTheme();
+    applySiteTitle();
     renderProfile();
     render();
     const initial = params(); if (initial.video) openVideo(initial.video, null, true);

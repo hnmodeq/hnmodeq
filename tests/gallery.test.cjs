@@ -208,6 +208,9 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(fresh.settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'huge' } }).settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'lg' } }).settings.cvTextSize, 'lg');
+  assert.equal(fresh.settings.siteTitle, 'گالری ویدیوها | حسین مدق');
+  assert.equal(C.normalizeState({ settings: { siteTitle: '  عنوان من  ' } }).settings.siteTitle, 'عنوان من');
+  assert.equal(C.normalizeState({ settings: { siteTitle: '   ' } }).settings.siteTitle, 'گالری ویدیوها | حسین مدق');
   assert.ok(fresh.settings.profile.about.includes('۱۶۵'));
   // empty stored fields fall back to the PDF defaults only before profileVersion=1;
   // afterwards an explicitly cleared field stays cleared
