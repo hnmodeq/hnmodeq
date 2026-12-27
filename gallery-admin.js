@@ -49,7 +49,7 @@
     if (saving || !isDirty) return;
     saving = true; updateSaveBar();
     const payload = clone(state);
-    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2 };
+    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2, profileVersion: 1 };
     try {
       const saved = await D.saveState(payload);
       serverState = saved; state = clone(saved); savedJson = JSON.stringify(state);
@@ -100,6 +100,7 @@
       <label>نام بخش (فارسی)<input class="sec-name-fa" value="${esc(section.nameFa || '')}" placeholder="مثلاً موشن گرافیک" maxlength="80"></label>
       <label>نام بخش (انگلیسی)<input class="sec-name-en" value="${esc(section.nameEn || '')}" placeholder="MOTION GRAPHICS" dir="ltr" maxlength="80"></label>
       <label class="sec-desc-label">توضیحات بخش<textarea class="sec-desc" rows="2" maxlength="400" placeholder="توضیح کوتاه این بخش…">${esc(section.description || '')}</textarea></label>
+      <label class="sec-en-label"><input type="checkbox" class="sec-hide-en" ${section.hideEn ? '' : 'checked'}> نمایش عنوان انگلیسی در سایت</label>
       <div class="section-actions">
         <button type="button" class="button button--secondary button--small" data-sec-up aria-label="انتقال بخش به بالا" ${index === 0 ? 'disabled' : ''}>↑ انتقال به بالا</button>
         <button type="button" class="button button--secondary button--small" data-sec-down aria-label="انتقال بخش به پایین" ${index === sections().length - 1 ? 'disabled' : ''}>↓ انتقال به پایین</button>
@@ -123,7 +124,7 @@
     if (settings.brandImage) { img.src = settings.brandImage; img.hidden = false; mark.hidden = true; remove.hidden = false; }
     else { img.hidden = true; mark.hidden = false; remove.hidden = true; }
   }
-  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
+  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-skills', 'skills'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
   function renderProfileSettings() {
     const profile = (state.settings && state.settings.profile) || {};
     for (const [id, key] of PROFILE_FIELDS) {
@@ -354,6 +355,10 @@
     } else if (target.classList.contains('move-select')) {
       const key = target.closest('.video-chip')?.dataset.key;
       if (key) moveToDraft(key, target.value || null);
+    } else if (target.classList.contains('sec-hide-en')) {
+      const block = target.closest('.section-block'), id = block?.dataset.sectionId;
+      const section = sections().find(value => value.id === id);
+      if (section) { section.hideEn = !target.checked; markDirty(); }
     } else if (['set-columns', 'set-autoplay', 'set-loop', 'set-muted'].includes(target.id)) {
       state.settings = {
         ...state.settings,

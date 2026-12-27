@@ -31,6 +31,14 @@ const C = require('../gallery-core.js');
   const assertPortrait = boxes => { assert.ok(boxes.length); for (const box of boxes) { assert.ok(box.width > 0 && box.height > 0); assert.ok(Math.abs(box.ratio - 9 / 16) < .015, `Expected 9:16, got ${box.width}x${box.height}`); } };
   assertPortrait(await portrait(page.locator('.gallery-card')));
   assert.equal(await page.locator('.gallery-card').first().evaluate(el => el.matches(':hover')), false);
+  // desktop: profile column visible on the right, no hamburger
+  assert.equal(await page.locator('#profile-sidebar').isVisible(), true);
+  assert.equal(await page.locator('#profile-toggle').isVisible(), false);
+  // hover preview: muted video starts playing over the poster, stops on leave
+  await page.locator('.gallery-card').first().hover();
+  await page.waitForFunction(() => { const card = document.querySelector('.gallery-card'); const video = card?.querySelector('.card-hover-video'); return card?.classList.contains('is-previewing') && video && video.readyState >= 2; }, null, { timeout: 20000 });
+  await page.mouse.move(8, 8);
+  await page.waitForFunction(() => !document.querySelector('.gallery-card')?.classList.contains('is-previewing'), null, { timeout: 5000 });
   const firstCardLabel = await page.locator('.gallery-card').first().getAttribute('aria-label');
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');
   assert.equal(await page.locator('#video-dialog').getAttribute('aria-label'), firstCardLabel);
@@ -138,9 +146,22 @@ const C = require('../gallery-core.js');
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.about === 'درباره تست رزومه'; }, null, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
-  assert.equal(await page.locator('#profile-sidebar').isVisible(), true);
+  // mobile (390px here): sidebar is an off-canvas drawer behind the hamburger
+  assert.equal(await page.locator('#profile-toggle').isVisible(), true);
+  assert.equal(await page.locator('#profile-sidebar').evaluate(el => { const rect = el.getBoundingClientRect(); return rect.left >= innerWidth - 2; }), true);
+  await page.locator('#profile-toggle').click();
+  await page.waitForFunction(() => document.querySelector('#profile-sidebar')?.classList.contains('is-open'), null, { timeout: 5000 });
   assert.ok((await page.locator('#profile-sidebar').textContent()).includes('درباره تست رزومه'));
-  await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-profile.png'), fullPage: true });
+  await page.waitForTimeout(600); // let the drawer slide-in finish
+  await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-profile.png') });
+  await page.locator('#profile-backdrop').click({ position: { x: 8, y: 8 } });
+  await page.waitForFunction(() => !document.querySelector('#profile-sidebar')?.classList.contains('is-open'), null, { timeout: 5000 });
+  // hide the English subtitle of the first section
+  await admin.locator('.sec-hide-en').first().uncheck();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.[0]?.hideEn === true; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.section-name-en').count(), 2);
   // add a section (draft) and save
   await admin.locator('#add-section').click();
   await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });

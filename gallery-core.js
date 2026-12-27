@@ -12,8 +12,11 @@
     { id: 'ai', name: 'هوش مصنوعی', icon: 'spark', slug: 'ai' },
     { id: 'social', name: 'محتوای اجتماعی', icon: 'social', slug: 'social-media' }
   ];
-  const DEFAULT_PROFILE = { name: 'حسین مدق', jobTitle: 'سرپرست تولید محتوا | تدوین ویدیو | موشن گرافیک', about: 'متخصص تولید محتوای خلاقانه؛ تدوین، موشن، تصویربرداری و کارگردانی — از ۱۴۰۰ تا الان.', email: 'hnmodeq@gmail.com', instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', phone: '', website: '' };
-  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profile: { ...DEFAULT_PROFILE } };
+  // Public resume data (from the owner's PDF): headline, summary,
+  // achievements, contact channels, location and top tools. Private
+  // items (salary expectations, marital status, ...) are excluded.
+  const DEFAULT_PROFILE = { name: 'حسین مدق', jobTitle: 'تدوین ویدیو، موشن گرافیک و تصویربرداری', about: 'متخصص تولید محتوای ویدیویی و خلاقانه با تجربه در تدوین، موشن گرافیک، تصویربرداری، نورپردازی، طراحی صدا، اصلاح رنگ و کارگردانی؛ از ایده تا خلق اثر بصری. مشارکت در تولید بیش از ۱۶۵ ویدیوی بلند یوتیوب و ۹۶۶ محتوای اینستاگرامی و رشد صفحه اینستاگرام از ۱۶ هزار به ۱۳۷ هزار دنبال‌کننده.', location: 'کرج، گوهردشت', email: 'hnmodeq@gmail.com', phone: '09365858089', instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir', skills: 'Premiere Pro, After Effects, DaVinci Resolve, Photoshop, HTML/CSS' };
+  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, profile: { ...DEFAULT_PROFILE } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -36,11 +39,16 @@
     const state = raw && typeof raw === 'object' ? raw : {};
     const rawSettings = state.settings && typeof state.settings === 'object' ? state.settings : {};
     const rawProfile = rawSettings.profile && typeof rawSettings.profile === 'object' ? rawSettings.profile : {};
+    const profileFromPdf = (Number(rawSettings.profileVersion) || 0) < 1;
+    const mergedProfile = { ...DEFAULT_PROFILE };
+    for (const [key, value] of Object.entries(rawProfile)) {
+      if (!profileFromPdf || value === undefined || value === null || String(value).trim() !== '') mergedProfile[key] = value;
+    }
     return {
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
       items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
-      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: { ...DEFAULT_PROFILE, ...rawProfile } }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile }
     };
   }
 

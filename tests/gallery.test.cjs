@@ -84,7 +84,15 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminHtml, /id="save-status"/);
   assert.equal(adminHtml.includes('id="brand-save"'), false);
   assert.equal(adminHtml.includes('id="player-save"'), false);
+  // mobile profile drawer + hover previews + per-section English toggle
+  assert.match(home, /id="profile-toggle"/);
+  assert.match(home, /id="profile-backdrop"/);
+  assert.match(js, /card-hover-video/);
+  assert.match(js, /hideEn/);
   const adminJs = fs.readFileSync(path.join(root, 'gallery-admin.js'), 'utf8');
+  assert.match(adminJs, /sec-hide-en/);
+  assert.match(adminHtml, /id="profile-location"/);
+  assert.match(adminHtml, /id="profile-skills"/);
   assert.match(adminJs, /saveNow/);
   assert.match(adminJs, /discardChanges/);
   assert.match(adminJs, /moveChipDom/);
@@ -154,6 +162,15 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(saved.settings.profile.about, 'درباره من');
   assert.equal(saved.settings.profile.instagram, '@me');
   assert.equal(saved.settings.profile.email, 'hnmodeq@gmail.com'); // default kept
+  // PDF-filled defaults (public fields only)
+  assert.equal(fresh.settings.profile.phone, '09365858089');
+  assert.equal(fresh.settings.profile.location, 'کرج، گوهردشت');
+  assert.ok(fresh.settings.profile.skills.includes('Premiere'));
+  assert.ok(fresh.settings.profile.about.includes('۱۶۵'));
+  // empty stored fields fall back to the PDF defaults only before profileVersion=1;
+  // afterwards an explicitly cleared field stays cleared
+  const cleared = C.normalizeState({ settings: { profileVersion: 1, profile: { phone: '' } } });
+  assert.equal(cleared.settings.profile.phone, '');
 });
 
 test('api exposes codec probe and HEVC-to-H264 transcode', () => {
