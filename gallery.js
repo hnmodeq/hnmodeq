@@ -2,7 +2,7 @@
   'use strict';
   const C = window.GalleryCore, D = window.GalleryData;
   const $ = selector => document.querySelector(selector);
-  let state = C.normalizeState(), inventory = [], items = [], visible = [], sort = 'featured', failed = false;
+  let state = C.normalizeState(), inventory = [], items = [], visible = [], failed = false;
   let activeKey = '', opener = null, resizeFrame = 0, loadToken = 0, errorRetried = false;
   const grid = $('#gallery-grid'), dialog = $('#video-dialog'), player = $('#gallery-video');
 
@@ -29,21 +29,54 @@
   }
 
   function skeletons() { const count = innerWidth < 620 ? 6 : 15; grid.innerHTML = ''; for (let i = 0; i < count; i++) { const el = document.createElement('div'); el.className = 'gallery-skeleton'; el.dataset.ratio = C.aspectFor(); el.setAttribute('aria-hidden', 'true'); grid.append(el); } scheduleLayout(); }
+  function applyBrand() {
+    const settings = state.settings || {};
+    const fa = $('#brand-fa'), en = $('#brand-en'), mark = $('#brand-mark'), avatar = $('#brand-avatar');
+    if (fa) fa.textContent = C.safe(settings.brandFa) || 'حسین مدق';
+    if (en) en.textContent = C.safe(settings.brandEn) || 'HNMODEQ STUDIO';
+    if (avatar && mark) {
+      if (settings.brandImage) { avatar.src = settings.brandImage; avatar.hidden = false; mark.hidden = true; }
+      else { avatar.hidden = true; mark.hidden = false; }
+    }
+  }
   function render() {
-    visible = C.filterVideos(items, { sort });
+    const sections = Array.isArray(state.sections) ? state.sections : [];
+    grid.classList.toggle('gallery-grid', !sections.length);
     grid.replaceChildren(); grid.setAttribute('aria-busy', 'false'); grid.style.minHeight = '';
+    visible = [];
+    const gridFor = list => {
+      const holder = document.createElement('div'); holder.className = 'gallery-grid';
+      C.filterVideos(list, { sort: 'manual' }).forEach((item, index) => { visible.push(item); holder.append(card(item, index)); });
+      return holder;
+    };
+    if (!sections.length) {
+      grid.append(gridFor(items));
+    } else {
+      for (const section of sections) {
+        const own = items.filter(item => item.sectionId === section.id);
+        if (!own.length) continue;
+        const block = document.createElement('section');
+        block.className = 'gallery-section';
+        block.innerHTML = `<div class="section-head"><h2 class="section-name">${C.esc(section.nameFa || '')}</h2>${section.nameEn ? `<span class="section-name-en">${C.esc(section.nameEn)}</span>` : ''}${section.description ? `<p class="section-desc">${C.esc(section.description)}</p>` : ''}</div>`;
+        block.append(gridFor(own));
+        grid.append(block);
+      }
+    }
     const empty = $('#gallery-empty'), action = $('#empty-action');
     if (failed) {
       $('#empty-title').textContent = 'ارتباط با فضای ویدیوها برقرار نشد.';
       $('#empty-text').textContent = 'لطفاً دوباره تلاش کنید؛ اگر مشکل ادامه داشت، اتصال فضای ویدیوها را بررسی کنید.';
       action.textContent = 'تلاش دوباره'; action.hidden = false;
-    } else {
+    } else if (!items.length) {
       $('#empty-title').textContent = 'هنوز ویدیویی در گالری نیست.';
       $('#empty-text').textContent = 'وقتی ویدیویی اضافه شود، اینجا دیده می‌شود.';
       action.hidden = true;
+    } else {
+      $('#empty-title').textContent = 'به‌زودی ویدیوهای جدید اینجا قرار می‌گیرند.';
+      $('#empty-text').textContent = 'بخش‌های گالری در حال آماده‌سازی‌اند.';
+      action.hidden = true;
     }
     empty.hidden = visible.length > 0;
-    visible.forEach((item, index) => grid.append(card(item, index)));
     scheduleLayout();
   }
 
@@ -55,7 +88,7 @@
     if (inventoryResult.status === 'fulfilled') inventory = inventoryResult.value.videos;
     else { inventory = []; failed = true; }
     items = C.mergeVideos(inventory, state);
-    sort = state.settings.sort || 'featured';
+    applyBrand();
     render();
     const initial = params(); if (initial.video) openVideo(initial.video, null, true);
   }

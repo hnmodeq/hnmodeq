@@ -65,6 +65,11 @@ test('gallery is the homepage and no hover play icon exists', () => {
   // clean homepage: no hero/toolbar/meta/end chrome, no nav, no card overlays or in-card previews
   for (const gone of ['gallery-hero', 'gallery-toolbar', 'gallery-meta', 'gallery-end', 'gallery-nav']) assert.equal(home.includes(gone), false, `index.html must not contain ${gone}`);
   for (const gone of ['card-duration', 'card-badge', 'card-preview']) assert.equal(js.includes(gone), false, `gallery.js must not contain ${gone}`);
+  assert.match(js, /sectionId/);
+  assert.match(js, /applyBrand/);
+  const apiSrc = fs.readFileSync(path.join(root, 'api/gallery.js'), 'utf8');
+  assert.match(apiSrc, /action === 'login'/);
+  assert.match(apiSrc, /gallery\/state\.json/);
   // /gallery permanently redirects to / ; /home keeps the old portfolio
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   assert.ok(vercel.redirects.some(r => r.source === '/gallery' && r.destination === '/' && r.permanent === true));

@@ -1,7 +1,7 @@
-const { list, del, put } = require('@vercel/blob');
+const { list, del, put, get: blobGet } = require('@vercel/blob');
 const { handleUpload } = require('@vercel/blob/client');
 const { spawn } = require('node:child_process');
-const { createHash } = require('node:crypto');
+const { createHash, createHmac, timingSafeEqual } = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -54,7 +54,35 @@ async function inventory(force = false) {
   return all;
 }
 
+function adminTokenExpected() {
+  const secret = process.env.GALLERY_ADMIN_SECRET || '';
+  if (!secret) return '';
+  return createHmac('sha256', secret).update('hnmodeq-gallery-admin-v1').digest('hex');
+}
+function isAdminToken(req) {
+  const expected = adminTokenExpected();
+  if (!expected) return false;
+  const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+  if (!match) return false;
+  const got = Buffer.from(match[1]); const exp = Buffer.from(expected);
+  return got.length === exp.length && timingSafeEqual(got, exp);
+}
+async function readState() {
+  try {
+    const result = await blobGet('gallery/state.json', { access: 'public', token: token() });
+    if (result && result.stream) { const text = await new Response(result.stream).text(); return JSON.parse(text); }
+  } catch { /* not created yet */ }
+  const storeId = process.env.HNMODEQ_STORE_ID || '';
+  if (!storeId) return null;
+  try {
+    const response = await fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch { return null; }
+}
+
 async function owner(req) {
+  if (isAdminToken(req)) return { email: process.env.GALLERY_ADMIN_USERNAME || 'admin' };
   const authorization = req.headers.authorization || '';
   if (!/^Bearer\s+\S+$/i.test(authorization)) { const error = new Error('برای این کار ابتدا وارد حساب مالک شوید.'); error.status = 401; throw error; }
   const bearer = authorization.replace(/^Bearer\s+/i, '');
@@ -134,6 +162,11 @@ function probeStream(url) {
 }
 
 async function get(req, res) {
+  if (req.query?.state) {
+    const current = await readState();
+    if (!current) return reply(res, 404, { error: 'نشست ذخیره‌شده‌ای نیست.', code: 'STATE_NOT_FOUND' });
+    return reply(res, 200, current, 'public, s-maxage=10, stale-while-revalidate=30');
+  }
   if (req.query?.probe) {
     const all = await inventory();
     const key = String(req.query.probe);
@@ -168,6 +201,24 @@ async function get(req, res) {
 }
 
 async function post(req, res) {
+  if (req.body?.action === 'login') {
+    const username = process.env.GALLERY_ADMIN_USERNAME || '';
+    const password = process.env.GALLERY_ADMIN_PASSWORD || '';
+    if (!username || !password || !adminTokenExpected()) return reply(res, 503, { error: 'ورود مدیریت روی سرور تنظیم نشده است.', code: 'ADMIN_NOT_CONFIGURED' });
+    if (String(req.body.username || '') !== username || String(req.body.password || '') !== password) return reply(res, 401, { error: 'نام کاربری یا رمز عبور اشتباه است.' });
+    return reply(res, 200, { ok: true, token: adminTokenExpected(), username });
+  }
+  if (req.body?.action === 'state') {
+    await owner(req);
+    const data = req.body.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return reply(res, 400, { error: 'داده نامعتبر است.' });
+    const current = await readState();
+    const currentRevision = current ? Number(current.revision) || 0 : 0;
+    if ((Number(req.body.baseRevision) || 0) !== currentRevision) return reply(res, 409, { error: 'نسخه قدیمی است؛ صفحه را تازه کنید.', code: 'STATE_CONFLICT', revision: currentRevision });
+    const next = { revision: currentRevision + 1, data, updatedAt: new Date().toISOString() };
+    await put('gallery/state.json', JSON.stringify(next), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+    return reply(res, 200, { ok: true, revision: next.revision, data });
+  }
   if (req.body?.action === 'transcode') {
     await owner(req);
     const key = String(req.body.key || '');

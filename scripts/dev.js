@@ -41,7 +41,21 @@ function demoVideo(index, req, res) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`); const pathname = decodeURIComponent(url.pathname);
   if (pathname === '/api/gallery') {
-    if (process.env.HNMODEQ_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN) { const handler = require('../api/gallery.js'); req.query = Object.fromEntries(url.searchParams); req.body = await body(req); res.status = code => { res.statusCode = code; return res; }; res.json = data => json(res, res.statusCode || 200, data); return handler(req, res); }
+    { // local-dev admin login + file-backed state (never used in production)
+      const devStateFile = path.join(root, '.cache', 'gallery-state.json');
+      const devToken = 'dev-admin-token';
+      const readDevState = () => { try { return JSON.parse(fs.readFileSync(devStateFile, 'utf8')); } catch { return null; } };
+      const payload = req.method === 'POST' ? await body(req) : null;
+      if (req.method === 'GET' && url.searchParams.has('state')) { const cur = readDevState(); if (!cur) return json(res, 404, { error:'نشست ذخیره‌شده‌ای نیست.', code:'STATE_NOT_FOUND' }); return json(res, 200, cur); }
+      if (payload?.action === 'login') { const u = process.env.GALLERY_ADMIN_USERNAME || 'admin'; const pw = process.env.GALLERY_ADMIN_PASSWORD || 'password'; if (payload.username === u && payload.password === pw) return json(res, 200, { ok:true, token:devToken, username:u }); return json(res, 401, { error:'نام کاربری یا رمز عبور اشتباه است.' }); }
+      if (payload?.action === 'state' || payload?.action === 'transcode' || payload?.action === 'delete') {
+        if ((req.headers.authorization || '') !== `Bearer ${devToken}`) return json(res, 401, { error:'برای این کار ابتدا وارد حساب مالک شوید.' });
+        if (payload.action === 'state') { const cur = readDevState(); const curRev = cur ? Number(cur.revision) || 0 : 0; if ((Number(payload.baseRevision) || 0) !== curRev) return json(res, 409, { error:'نسخه قدیمی است.', code:'STATE_CONFLICT', revision:curRev }); const next = { revision:curRev + 1, data:payload.data, updatedAt:new Date().toISOString() }; fs.mkdirSync(path.dirname(devStateFile), { recursive:true }); fs.writeFileSync(devStateFile, JSON.stringify(next)); return json(res, 200, { ok:true, revision:next.revision, data:next.data }); }
+        if (payload.action === 'transcode') return json(res, 200, { ok:true, skipped:true });
+        return json(res, 200, { ok:true });
+      }
+      if (process.env.HNMODEQ_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN) { const handler = require('../api/gallery.js'); req.query = Object.fromEntries(url.searchParams); req.body = payload; res.status = code => { res.statusCode = code; return res; }; res.json = data => json(res, res.statusCode || 200, data); return handler(req, res); }
+    }
     if (req.method === 'GET') { if (url.searchParams.has('poster')) { const item = demo.find(value => value.key === url.searchParams.get('poster')); if (item) { res.writeHead(302, { Location:item.poster }); return res.end(); } return json(res, 404, { error:'Not found' }); } return json(res, 200, { videos:demo, total:demo.length, source:'demo', demo:true }); }
     return json(res, 503, { error:'برای آپلود یا حذف از Blob در محیط محلی، توکن Vercel Blob لازم است.', code:'BLOB_NOT_CONFIGURED' });
   }
