@@ -38,3 +38,17 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;
 .profile-full{display:inline-flex;margin-top:20px;color:#e879f9;font-size:12.5px;font-weight:800;text-decoration:none}
 .profile-full:hover{text-decoration:underline}
 @media (max-width:900px){.gallery-layout{flex-direction:column}.profile-sidebar{width:100%;position:static}}
+.card-hover-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .3s ease;pointer-events:none}
+.gallery-card.is-previewing .card-hover-video{opacity:1}
+.profile-skills{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.profile-skills span{background:#1d1a2e;border:1px solid #ffffff14;color:#e9d5ff;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700}
+.profile-contact-text{color:#e9d5ff;font-weight:600}
+.profile-toggle{display:none;flex-direction:column;gap:5px;background:#14121f;border:1px solid #ffffff1f;border-radius:10px;padding:10px 11px;cursor:pointer;flex:none}
+.profile-toggle span{display:block;width:20px;height:2px;background:#f1eafa;border-radius:2px}
+.profile-toggle[hidden]{display:none !important}
+.profile-backdrop{position:fixed;inset:0;background:#000000b8;z-index:79}
+@media (max-width:900px){
+  .profile-toggle{display:inline-flex}
+  .profile-sidebar{position:fixed;top:0;inset-inline-start:0;height:100dvh;width:min(320px,85vw);z-index:80;border-radius:0;border-inline-start:0;transform:translateX(105%);transition:transform .32s ease;overflow-y:auto}
+  .profile-sidebar.is-open{transform:none;box-shadow:-18px 0 50px #00000090}
+}

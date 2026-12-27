@@ -5,6 +5,13 @@
   let state = C.normalizeState(), inventory = [], items = [], visible = [], failed = false, sectionsView = [];
   let activeKey = '', opener = null, resizeFrame = 0, loadToken = 0, errorRetried = false;
   const grid = $('#gallery-grid'), dialog = $('#video-dialog'), player = $('#gallery-video');
+  const canHover = typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function stopPreview(cardEl) {
+    cardEl.classList.remove('is-previewing');
+    const video = cardEl.querySelector('.card-hover-video');
+    if (video) { video.pause(); try { video.currentTime = 0; } catch { /* metadata not ready */ } }
+  }
+  function stopAllPreviews() { document.querySelectorAll('.gallery-card.is-previewing').forEach(stopPreview); }
 
   function columns() { const width = grid.clientWidth; const wanted = Number(state.settings.columns) || 5; if (width < 560) return 2; if (width < 780) return Math.min(wanted, 3); if (width < 1020) return Math.min(wanted, 4); return Math.max(2, Math.min(6, wanted)); }
   function layout() { if (grid.clientWidth) grid.style.setProperty('--columns', columns()); }
@@ -18,7 +25,19 @@
     el.dataset.key = item.key; el.dataset.ratio = C.aspectFor(item);
     el.setAttribute('aria-label', `پخش ویدیو: ${item.title}`);
     const poster = C.posterFor(item);
-    el.innerHTML = `<div class="card-fallback" aria-hidden="true"></div>${poster ? `<img src="${C.esc(poster)}" alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async"${index < 5 && item.poster ? ' fetchpriority="high"' : ''}>` : ''}<div class="card-shade"></div><span class="card-caption"><strong>${C.esc(item.title)}</strong></span>`;
+    el.innerHTML = `<div class="card-fallback" aria-hidden="true"></div>${poster ? `<img src="${C.esc(poster)}" alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async"${index < 5 && item.poster ? ' fetchpriority="high"' : ''}>` : ''}<video class="card-hover-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><div class="card-shade"></div><span class="card-caption"><strong>${C.esc(item.title)}</strong></span>`;
+    const hoverVideo = el.querySelector('.card-hover-video');
+    if (hoverVideo && canHover) {
+      el.addEventListener('pointerenter', () => {
+        if (dialog.open) return;
+        el.classList.add('is-previewing');
+        if (!hoverVideo.dataset.src) { hoverVideo.dataset.src = item.src; hoverVideo.src = item.src; }
+        try { hoverVideo.currentTime = 0; } catch { /* metadata not ready yet */ }
+        const attempt = hoverVideo.play();
+        if (attempt) attempt.catch(() => {});
+      });
+      el.addEventListener('pointerleave', () => stopPreview(el));
+    }
     const image = el.querySelector('img');
     if (!item.poster) el.classList.add('no-poster');
     if (image) {
@@ -63,13 +82,24 @@
     }
     const phone = C.safe(profile.phone);
     if (phone) contacts.push({ label: 'موبایل', href: `tel:${phone.replace(/[\s-]/g, '')}`, text: phone, ltr: true, external: false });
-    if (!name && !job && !about && !contacts.length) { aside.hidden = true; aside.innerHTML = ''; return; }
+    const location = C.safe(profile.location);
+    if (location) contacts.push({ label: 'مکان', href: '', text: location });
+    const skills = C.safe(profile.skills).split(/[,،]/).map(skill => skill.trim()).filter(Boolean);
+    const toggle = $('#profile-toggle');
+    if (!name && !job && !about && !location && !skills.length && !contacts.length) {
+      aside.hidden = true; aside.innerHTML = '';
+      if (toggle) toggle.hidden = true;
+      setProfileOpen(false);
+      return;
+    }
+    if (toggle) toggle.hidden = false;
     const avatar = C.safe(state.settings.brandImage);
     aside.innerHTML = `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
       + `${name ? `<h2 class="profile-name">${C.esc(name)}</h2>` : ''}`
       + `${job ? `<p class="profile-job">${C.esc(job)}</p>` : ''}`
       + `${about ? `<p class="profile-about">${C.esc(about)}</p>` : ''}`
-      + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span><a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a></li>`).join('')}</ul>` : ''}`
+      + `${skills.length ? `<div class="profile-skills">${skills.map(skill => `<span dir="ltr">${C.esc(skill)}</span>`).join('')}</div>` : ''}`
+      + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text">${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : ''}`
       + `<a class="profile-full" href="/home">مشاهده رزومه کامل ↗</a>`;
     aside.hidden = false;
   }
@@ -92,7 +122,7 @@
         if (!own.length) continue;
         const block = document.createElement('section');
         block.className = 'gallery-section';
-        block.innerHTML = `<div class="section-head"><h2 class="section-name">${C.esc(section.nameFa || '')}</h2>${section.nameEn ? `<span class="section-name-en">${C.esc(section.nameEn)}</span>` : ''}${section.description ? `<p class="section-desc">${C.esc(section.description)}</p>` : ''}</div>`;
+        block.innerHTML = `<div class="section-head"><h2 class="section-name">${C.esc(section.nameFa || '')}</h2>${section.nameEn && !section.hideEn ? `<span class="section-name-en">${C.esc(section.nameEn)}</span>` : ''}${section.description ? `<p class="section-desc">${C.esc(section.description)}</p>` : ''}</div>`;
         block.append(gridFor(own));
         grid.append(block);
       }
@@ -163,6 +193,7 @@
   function openVideo(key, source = null, replace = false) {
     const item = visible.find(video => video.key === key) || items.find(video => video.key === key);
     if (!item) return;
+    stopAllPreviews();
     if (dialog.open && activeKey === key) { updateUrl(key, replace); return; }
     if (source) opener = source;
     if (!dialog.open) { try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); } }
@@ -207,6 +238,22 @@
     } catch { /* offline or state not created yet; keep current gallery */ }
   }
   setInterval(pollLive, 15000);
+
+  // Mobile: the profile column lives in a drawer opened from the
+  // header hamburger button, so it takes no space on the homepage.
+  function setProfileOpen(open) {
+    const aside = $('#profile-sidebar');
+    if (!aside) return;
+    aside.classList.toggle('is-open', open);
+    const backdrop = $('#profile-backdrop');
+    if (backdrop) backdrop.hidden = !open;
+    const toggle = $('#profile-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', String(open));
+  }
+  $('#profile-toggle')?.addEventListener('click', () => setProfileOpen(!$('#profile-sidebar')?.classList.contains('is-open')));
+  $('#profile-backdrop')?.addEventListener('click', () => setProfileOpen(false));
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') setProfileOpen(false); });
+  $('#profile-sidebar')?.addEventListener('click', event => { if (event.target.closest('a')) setProfileOpen(false); });
 
   load();
 })();

@@ -25,17 +25,26 @@ function serve(file, req, res) {
 }
 function serveFile(resolved, stat, req, res) { const ext = path.extname(resolved); const headers = { 'Content-Type':mime[ext] || 'application/octet-stream', 'Accept-Ranges':'bytes', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=300' }; const range = req.headers.range; if (range) { const match = /^bytes=(\d+)-(\d*)$/.exec(range); if (match) { const start = Number(match[1]), end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1; if (start > end || start >= stat.size) { res.writeHead(416, { 'Content-Range':`bytes */${stat.size}` }); return res.end(); } headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`; headers['Content-Length'] = end - start + 1; res.writeHead(206, headers); return fs.createReadStream(resolved, { start, end }).pipe(res); } } headers['Content-Length'] = stat.size; res.writeHead(200, headers); if (req.method === 'HEAD') return res.end(); fs.createReadStream(resolved).pipe(res);
 }
+const demoGenerating = new Map(); // serialize demo generation per index
 function demoVideo(index, req, res) {
   const work = works[index - 1]; if (!work) return json(res, 404, { error:'Not found' });
   fs.mkdirSync(cache, { recursive: true }); const file = path.join(cache, `${index}.mp4`);
   const send = () => serve(file.replace(root, ''), req, res);
+  const fail = () => json(res, 502, { error:'Demo video could not be generated' });
   if (fs.existsSync(file)) return send();
+  const pending = demoGenerating.get(index);
+  if (pending) { pending.then(() => send(), fail); return; }
   const input = path.join(root, String(work.src || '').replace(/^\/+/, '').replace('/show/', '/grid/'));
   const binary = path.join(path.dirname(require.resolve('@ffmpeg-installer/linux-x64/package.json')), 'ffmpeg');
-  const temporary = `${file}.tmp.mp4`;
-  const child = spawn(binary, ['-hide_banner','-loglevel','error','-nostdin','-loop','1','-i',input,'-t','3','-vf','scale=450:800:force_original_aspect_ratio=increase,crop=450:800','-r','24','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-y',temporary], { stdio:'ignore' });
-  child.on('exit', code => { if (code === 0 && fs.existsSync(temporary)) { fs.renameSync(temporary, file); return send(); } json(res, 502, { error:'Demo video could not be generated' }); });
-  child.on('error', () => json(res, 502, { error:'Demo video could not be generated' }));
+  const temporary = `${file}.${process.pid}.${Date.now()}.tmp.mp4`;
+  const generation = new Promise((resolve, reject) => {
+    const child = spawn(binary, ['-hide_banner','-loglevel','error','-nostdin','-loop','1','-i',input,'-t','3','-vf','scale=450:800:force_original_aspect_ratio=increase,crop=450:800','-r','24','-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-y',temporary], { stdio:'ignore' });
+    child.on('exit', code => { if (code === 0 && fs.existsSync(temporary)) { try { fs.renameSync(temporary, file); resolve(); return; } catch (error) { reject(error); return; } } reject(new Error('ffmpeg failed')); });
+    child.on('error', reject);
+  });
+  demoGenerating.set(index, generation);
+  generation.then(() => send(), fail);
+  generation.catch(() => {}).finally(() => { if (demoGenerating.get(index) === generation) demoGenerating.delete(index); });
 }
 
 const server = http.createServer(async (req, res) => {
