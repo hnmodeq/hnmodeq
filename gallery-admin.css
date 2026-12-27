@@ -1,5 +1,5 @@
 .admin-page{background:var(--bg);color:var(--text);min-height:100vh}
-.admin-main{max-width:1180px;margin:auto;padding:26px 22px 70px}
+.admin-main{max-width:none;margin:0;padding:26px 22px 70px}
 .admin-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px;flex-wrap:wrap}
 .admin-heading h1{font-size:26px;font-weight:800;line-height:1.4}
 .admin-heading h1 span{color:var(--pink)}
@@ -36,7 +36,7 @@
 .video-chip.is-dragging{opacity:.4}
 .chip-thumb{aspect-ratio:9/16;border-radius:7px;overflow:hidden;background:#191925;display:grid;place-items:center;color:#c273ff;font-size:18px}
 .chip-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.chip-title{font-size:11px;padding:5px 7px}
+.chip-title{font-size:11px;padding:5px 7px;width:100%;min-width:0}
 .chip-row{display:flex;gap:5px;align-items:center}
 .chip-row .move-select{flex:1;min-width:0;font-size:11px;padding:5px 6px}
 .chip-btn{background:#1b1928;border:1px solid #383247;color:#d8d2ee;border-radius:7px;font-size:10.5px;font-weight:700;padding:5px 8px;cursor:pointer;white-space:nowrap}
@@ -95,7 +95,7 @@
 .profile-avatar-edit{display:flex;gap:14px;align-items:flex-end;margin-top:14px;flex-wrap:wrap}
 .profile-avatar-edit label{min-width:180px}
 .video-chip{width:174px}
-.chip-actions{display:flex;gap:5px}
+.chip-actions{display:flex;gap:5px;flex-wrap:wrap}
 .chip-actions .chip-btn{flex:1}
 @media (max-width:640px){.video-chip{width:calc(50% - 6px)}}
 
@@ -121,7 +121,7 @@
 /* live theme preview in admin + homepage-mirroring chip grid + CV live preview */
 .video-pool,.section-videos{display:grid;grid-template-columns:repeat(var(--admin-cols,5),minmax(0,1fr));align-items:start}
 .zone-hint{grid-column:1/-1}
-.video-chip{width:auto}
+.video-chip{width:auto;min-width:0}
 .video-chip.is-dragging{opacity:.4}
 @media (max-width:820px){.video-pool,.section-videos{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .workspace-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:18px;align-items:start}

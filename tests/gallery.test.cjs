@@ -116,6 +116,10 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /persistZoneOrder/);
   assert.match(adminJs, /applyAdminTheme/);
   assert.match(adminHtml, /id="theme-accent"/);
+  const adminCss = fs.readFileSync(path.join(root, 'gallery-admin.css'), 'utf8');
+  assert.match(adminCss, /\.admin-main\{max-width:none/); // admin uses the full screen width
+  assert.match(adminCss, /\.chip-title\{[^}]*min-width:0/); // chip title input shrinks with the chip
+  assert.match(adminCss, /\.chip-actions\{[^}]*flex-wrap:wrap/); // chip buttons wrap instead of overflowing
   assert.match(adminJs, /data-add-item/);
   assert.match(adminJs, /data-remove-item/);
   assert.match(adminJs, /renderThemeSettings/);
