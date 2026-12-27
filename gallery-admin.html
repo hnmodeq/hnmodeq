@@ -43,25 +43,14 @@
       <div class="sections-bar"><h2>بخش‌ها</h2><button type="button" id="add-section" class="button button--primary">＋ بخش جدید</button></div>
       <div id="sections"></div>
 
-      <section class="admin-panel" id="brand-panel">
-        <h2>تصویر و عنوان بالای صفحه</h2>
-        <p class="panel-hint">عکس پروفایل، عنوان فارسی و عنوان انگلیسی سربرگ سایت. تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه در سایت اعمال می‌شوند.</p>
-        <div class="brand-edit">
-          <img id="brand-preview" class="brand-preview" alt="" hidden>
-          <span id="brand-preview-mark" class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span>
-          <label>عنوان فارسی<input id="brand-fa" maxlength="60" placeholder="حسین مدق"></label>
-          <label>عنوان انگلیسی<input id="brand-en" maxlength="60" dir="ltr" placeholder="HNMODEQ STUDIO"></label>
-          <label>تصویر پروفایل<input id="brand-file" type="file" accept="image/*"></label>
-          <span class="brand-actions">
-            <button type="button" id="brand-remove-img" class="button button--secondary" hidden>حذف عکس</button>
-            
-          </span>
-        </div>
-      </section>
-
       <section class="admin-panel" id="profile-panel">
         <h2>رزومه و اطلاعات تماس</h2>
         <p class="panel-hint">این اطلاعات در ستون کناری صفحهٔ اصلی (سمت راست) نمایش داده می‌شود: درباره من، اطلاعات تماس و راه‌های ارتباطی. اگر همهٔ فیلدها خالی باشند، ستون کناری پنهان می‌شود.</p>
+        <div class="profile-avatar-edit">
+          <img id="profile-preview" class="brand-preview" alt="" hidden>
+          <label>تصویر پروفایل<input id="profile-file" type="file" accept="image/*"></label>
+          <button type="button" id="profile-remove-img" class="button button--secondary" hidden>حذف عکس</button>
+        </div>
         <div class="profile-edit">
           <label>نام و نام خانوادگی<input id="profile-name" maxlength="80"></label>
           <label>عنوان شغلی<input id="profile-job" maxlength="160"></label>

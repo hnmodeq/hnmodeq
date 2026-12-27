@@ -9,7 +9,7 @@
   function stopPreview(cardEl) {
     cardEl.classList.remove('is-previewing');
     const video = cardEl.querySelector('.card-hover-video');
-    if (video) { video.pause(); try { video.currentTime = 0; } catch { /* metadata not ready */ } }
+    if (video) { video.pause(); delete video.dataset.previewStart; try { video.currentTime = 0; } catch { /* metadata not ready */ } }
   }
   function stopAllPreviews() { document.querySelectorAll('.gallery-card.is-previewing').forEach(stopPreview); }
 
@@ -28,11 +28,27 @@
     el.innerHTML = `<div class="card-fallback" aria-hidden="true"></div>${poster ? `<img src="${C.esc(poster)}" alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async"${index < 5 && item.poster ? ' fetchpriority="high"' : ''}>` : ''}<video class="card-hover-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><div class="card-shade"></div><span class="card-caption"><strong>${C.esc(item.title)}</strong></span>`;
     const hoverVideo = el.querySelector('.card-hover-video');
     if (hoverVideo && canHover) {
+      // Preview starts from the middle of the video (~10s in, capped
+      // at 40% for short clips) and loops an 8-second segment.
+      const seekToPreviewStart = () => {
+        const duration = hoverVideo.duration;
+        if (!Number.isFinite(duration) || duration <= 0) return;
+        const start = Math.min(10, duration * 0.4);
+        hoverVideo.dataset.previewStart = String(start);
+        try { hoverVideo.currentTime = start; } catch { /* not seekable yet */ }
+      };
+      hoverVideo.addEventListener('loadedmetadata', seekToPreviewStart);
+      hoverVideo.addEventListener('timeupdate', () => {
+        const start = parseFloat(hoverVideo.dataset.previewStart || '');
+        if (!Number.isNaN(start) && hoverVideo.currentTime >= start + 8) {
+          try { hoverVideo.currentTime = start; } catch { /* ignore */ }
+        }
+      });
       el.addEventListener('pointerenter', () => {
         if (dialog.open) return;
         el.classList.add('is-previewing');
         if (!hoverVideo.dataset.src) { hoverVideo.dataset.src = item.src; hoverVideo.src = item.src; }
-        try { hoverVideo.currentTime = 0; } catch { /* metadata not ready yet */ }
+        else if (hoverVideo.readyState >= 1) seekToPreviewStart();
         const attempt = hoverVideo.play();
         if (attempt) attempt.catch(() => {});
       });
@@ -48,16 +64,6 @@
   }
 
   function skeletons() { const count = innerWidth < 620 ? 6 : 15; grid.innerHTML = ''; for (let i = 0; i < count; i++) { const el = document.createElement('div'); el.className = 'gallery-skeleton'; el.dataset.ratio = C.aspectFor(); el.setAttribute('aria-hidden', 'true'); grid.append(el); } scheduleLayout(); }
-  function applyBrand() {
-    const settings = state.settings || {};
-    const fa = $('#brand-fa'), en = $('#brand-en'), mark = $('#brand-mark'), avatar = $('#brand-avatar');
-    if (fa) fa.textContent = C.safe(settings.brandFa) || 'حسین مدق';
-    if (en) en.textContent = C.safe(settings.brandEn) || 'HNMODEQ STUDIO';
-    if (avatar && mark) {
-      if (settings.brandImage) { avatar.src = settings.brandImage; avatar.hidden = false; mark.hidden = true; }
-      else { avatar.hidden = true; mark.hidden = false; }
-    }
-  }
   function profileHref(kind, value) {
     const text = C.safe(value);
     if (!text) return '';
@@ -122,7 +128,7 @@
         if (!own.length) continue;
         const block = document.createElement('section');
         block.className = 'gallery-section';
-        block.innerHTML = `<div class="section-head"><h2 class="section-name">${C.esc(section.nameFa || '')}</h2>${section.nameEn && !section.hideEn ? `<span class="section-name-en">${C.esc(section.nameEn)}</span>` : ''}${section.description ? `<p class="section-desc">${C.esc(section.description)}</p>` : ''}</div>`;
+        block.innerHTML = `<div class="section-head"><h2 class="section-name">${C.esc(section.nameFa || '')}</h2>${section.description ? `<p class="section-desc">${C.esc(section.description)}</p>` : ''}</div>`;
         block.append(gridFor(own));
         grid.append(block);
       }
@@ -155,7 +161,7 @@
     items = C.mergeVideos(inventory, state);
     const seeded = C.seedInitialSections(items, state.sections, state.settings);
     items = seeded.items; sectionsView = seeded.sections;
-    applyBrand(); renderProfile();
+    renderProfile();
     render();
     const initial = params(); if (initial.video) openVideo(initial.video, null, true);
   }
