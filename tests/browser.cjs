@@ -208,6 +208,12 @@ const C = require('../gallery-core.js');
   await admin.waitForFunction(async ({ firstKey, secondKey }) => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const a = v.data?.items?.[firstKey], b = v.data?.items?.[secondKey]; return a && b && typeof a.order === 'number' && typeof b.order === 'number' && a.order > b.order; }, reorder, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.gallery-section .gallery-card strong').first().textContent(), reorder.secondTitle);
+  // browser-tab title is owner-editable from the settings panel
+  await admin.locator('#set-title').fill('عنوان تست مرورگر');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.siteTitle === 'عنوان تست مرورگر'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.title(), 'عنوان تست مرورگر');
   // add a section (draft) and save
   await admin.locator('#add-section').click();
   await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });

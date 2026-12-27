@@ -257,6 +257,8 @@
     $('#set-loop').checked = !!settings.loop;
     $('#set-muted').checked = !!settings.muted;
     document.documentElement.style.setProperty('--admin-cols', String(settings.columns || 5));
+    const titleInput = $('#set-title');
+    if (titleInput && document.activeElement !== titleInput) titleInput.value = settings.siteTitle || '';
   }
   function render() {
     refreshItems();
@@ -567,6 +569,7 @@
   }
   $('#theme-reset')?.addEventListener('click', () => { state.settings.theme = { ...(C.DEFAULT_THEME || {}) }; renderThemeSettings(); markDirty(); toast('رنگ‌های پیش‌فرض انتخاب شدند؛ برای اعمال «ذخیره و اعمال» را بزنید.'); });
   $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(); markDirty(); });
+  $('#set-title')?.addEventListener('input', event => { state.settings.siteTitle = event.target.value.trim().slice(0, 120); markDirty(); });
   $('#profile-remove-img')?.addEventListener('click', () => { state.settings.brandImage = ''; renderProfileSettings(); markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
