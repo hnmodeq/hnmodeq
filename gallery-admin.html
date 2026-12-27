@@ -7,9 +7,7 @@
   <script src="/gallery-core.js" defer></script><script src="/gallery-data.js" defer></script><script src="/gallery-upload.js" defer></script><script src="/gallery-admin.js" defer></script>
 </head>
 <body class="admin-page">
-  <header class="gallery-header"><div class="gallery-header-inner"><a class="gallery-brand" href="/" aria-label="بازگشت به گالری"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span><span><strong>حسین مدق<span>.</span></strong><small>HNMODEQ STUDIO</small></span></a></div></header>
-
-  <main class="admin-main">
+    <main class="admin-main">
     <section id="login-panel" class="admin-panel">
       <h2>ورود مدیریت</h2>
       <form id="login-form">
@@ -27,6 +25,7 @@
         <h2>رزومه و اطلاعات تماس</h2>
         <p class="panel-hint">این ستون دقیقاً مثل نمایش در سایت است؛ برای ویرایش روی هر متن کلیک کنید و همان‌جا تایپ کنید. افزودن و حذف هر مورد هم با دکمه‌های داخل همین ستون انجام می‌شود.</p>
         <div class="cv-size-row"><label>اندازهٔ متن رزومه<select id="profile-cvsize"><option value="sm">کوچک</option><option value="md">متوسط</option><option value="lg">بزرگ</option></select></label></div>
+        <div class="cv-size-row"><label>رنگ پس‌زمینهٔ رزومه<span class="theme-ctrl"><input type="color" id="profile-cvbg"><button type="button" id="profile-cvbg-reset" class="button button--ghost button--small">پیش‌فرض</button></span></label></div>
         <input id="profile-file" type="file" accept="image/*" hidden>
         <div id="cv-preview" class="profile-sidebar cv-preview"></div>
       </section>
@@ -55,6 +54,7 @@
           <label><input type="checkbox" id="set-autoplay"> پخش خودکار هنگام باز کردن لینک مستقیم ویدیو</label>
           <label><input type="checkbox" id="set-loop"> تکرار خودکار ویدیو در پخش‌کننده</label>
           <label><input type="checkbox" id="set-muted"> شروع پخش‌کننده بدون صدا</label>
+          <label><input type="checkbox" id="set-cvscrollsync"> همگام‌سازی اسکرول ستون رزومه با اسکرول صفحه</label>
         </div>
         <p class="panel-hint">تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه اعمال می‌شوند.</p>
       </section>

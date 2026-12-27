@@ -89,7 +89,7 @@
   // Owner-editable site colors (admin «رنگ‌بندی سایت» panel).
   const DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' };
   const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-  const DEFAULT_SETTINGS = { siteTitle: 'گالری ویدیوها | حسین مدق', columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
+  const DEFAULT_SETTINGS = { siteTitle: 'گالری ویدیوها | حسین مدق', columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', cvScrollSync: false, cvBackground: '', profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -131,6 +131,10 @@
       ? { name: skill.trim(), level: '' }
       : { name: String((skill && skill.name) || '').trim(), level: String((skill && skill.level) || '').trim() }).filter(skill => skill.name);
     if (mergedProfile.fullResumeUrl === '/home') mergedProfile.fullResumeUrl = ''; // retired legacy preset: the owner sets the button link
+    { // bare domains (e.g. jobvision.ir/cv/123) must not resolve under our own domain
+      const url = safe(mergedProfile.fullResumeUrl);
+      mergedProfile.fullResumeUrl = url && !/^(?:https?:\/\/|\/|#|mailto:|tel:)/i.test(url) && /^[^\s/]+\.[^\s/]+/.test(url) ? `https://${url}` : url;
+    }
     const KNOWN_SECTIONS = ['about', 'skills', 'contacts', 'achievements', 'languages', 'experiences', 'education', 'courses', 'projects', 'softSkills'];
     mergedProfile.hiddenSections = [...new Set((Array.isArray(mergedProfile.hiddenSections) ? mergedProfile.hiddenSections : []).filter(key => KNOWN_SECTIONS.includes(key)))];
     const KNOWN_CONTACTS = ['email', 'instagram', 'linkedin', 'telegram', 'website', 'phone', 'location'];
@@ -153,7 +157,7 @@
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
       items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
-      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle, cvScrollSync: rawSettings.cvScrollSync === true, cvBackground: HEX_COLOR.test(String(rawSettings.cvBackground || '')) ? String(rawSettings.cvBackground).toLowerCase() : '' }
     };
   }
 

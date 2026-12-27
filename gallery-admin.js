@@ -147,6 +147,9 @@
     const cvSize = document.getElementById('profile-cvsize');
     if (cvSize && document.activeElement !== cvSize) cvSize.value = state.settings.cvTextSize || 'md';
     preview.className = 'profile-sidebar cv-preview ' + ({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
+    preview.style.background = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(C.safe(state.settings.cvBackground)) ? C.safe(state.settings.cvBackground) : '';
+    const cvbgInput = document.getElementById('profile-cvbg');
+    if (cvbgInput && document.activeElement !== cvbgInput) cvbgInput.value = /^#[0-9a-fA-F]{6}$/.test(C.safe(state.settings.cvBackground)) ? state.settings.cvBackground : (/^#[0-9a-fA-F]{6}$/.test(C.safe((state.settings.theme || {}).surface)) ? state.settings.theme.surface : '#191925');
     const ed = attrs => `contenteditable="true" ${attrs}`;
     const delBtn = (key, i) => `<button type="button" class="cv-del" data-remove-item="${key}" data-idx="${i}" title="حذف" aria-label="حذف">×</button>`;
     const addBtn = (key, label) => `<button type="button" class="cv-add-btn" data-add-item="${key}">+ ${label}</button>`;
@@ -206,6 +209,7 @@
     $('#set-autoplay').checked = !!settings.autoplay;
     $('#set-loop').checked = !!settings.loop;
     $('#set-muted').checked = !!settings.muted;
+    $('#set-cvscrollsync').checked = settings.cvScrollSync === true;
     document.documentElement.style.setProperty('--admin-cols', String(settings.columns || 5));
     const titleInput = $('#set-title');
     if (titleInput && document.activeElement !== titleInput) titleInput.value = settings.siteTitle || '';
@@ -422,6 +426,16 @@
   $('#add-section').addEventListener('click', addSection);
   $('#save-btn').addEventListener('click', saveNow);
   $('#discard-btn').addEventListener('click', discardChanges);
+  $('#profile-cvbg')?.addEventListener('input', event => {
+    state.settings.cvBackground = event.target.value;
+    const pv = document.getElementById('cv-preview'); if (pv) pv.style.background = event.target.value;
+    markDirty();
+  });
+  $('#profile-cvbg-reset')?.addEventListener('click', () => {
+    state.settings.cvBackground = '';
+    renderCvPreview(true);
+    markDirty();
+  });
   const previewEl = document.getElementById('cv-preview');
   previewEl?.addEventListener('click', event => {
     const tog = event.target.closest('[data-toggle-sec]');
@@ -567,6 +581,7 @@
   $('#theme-reset')?.addEventListener('click', () => { state.settings.theme = { ...(C.DEFAULT_THEME || {}) }; renderThemeSettings(); markDirty(); toast('رنگ‌های پیش‌فرض انتخاب شدند؛ برای اعمال «ذخیره و اعمال» را بزنید.'); });
   $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(true); markDirty(); });
   $('#set-title')?.addEventListener('input', event => { state.settings.siteTitle = event.target.value.trim().slice(0, 120); markDirty(); });
+  $('#set-cvscrollsync')?.addEventListener('change', event => { state.settings.cvScrollSync = event.target.checked; markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
     if (!file) return;

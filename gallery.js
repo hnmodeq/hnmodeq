@@ -135,6 +135,8 @@
     if (toggle) toggle.hidden = false;
     aside.classList.remove('cv-sm', 'cv-md', 'cv-lg');
     aside.classList.add({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
+    const cvBg = C.safe(state.settings.cvBackground);
+    aside.style.background = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(cvBg) ? cvBg : '';
     const avatar = C.safe(state.settings.brandImage);
     const sec = (key, title, body) => !hidden.has(key) && body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
     const skillRow = skill => {
@@ -318,7 +320,7 @@
   const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function syncScrollFx() {
     const asideEl = $('#profile-sidebar');
-    if (asideEl && !asideEl.hidden) {
+    if (state.settings.cvScrollSync && asideEl && !asideEl.hidden) {
       const maxPage = document.documentElement.scrollHeight - innerHeight;
       const maxSide = asideEl.scrollHeight - asideEl.clientHeight;
       if (maxPage > 0 && maxSide > 0) asideEl.scrollTop = (scrollY / maxPage) * maxSide;
