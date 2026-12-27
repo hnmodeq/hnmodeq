@@ -132,3 +132,4 @@
 #cv-preview [contenteditable]:hover{background:#ffffff0d}
 #cv-preview [contenteditable]:focus{background:#ffffff14;box-shadow:0 0 0 1px var(--purple)}
 #cv-preview .profile-full{cursor:text}
+#cv-preview .skill-level:empty::before{content:'—';color:var(--soft)}
