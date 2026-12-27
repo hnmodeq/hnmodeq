@@ -237,6 +237,22 @@ const C = require('../gallery-core.js');
   await admin.locator('#profile-cvbg-reset').click();
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !v.data?.settings?.cvBackground; }, null, { timeout: 15000 });
+  // CV padding + corner radius sliders: live in preview, persist, apply on homepage; contacts follow accent
+  await admin.evaluate(() => {
+    const pad = document.querySelector('#profile-cvpad'); pad.value = '34'; pad.dispatchEvent(new Event('input', { bubbles: true }));
+    const rad = document.querySelector('#profile-cvradius'); rad.value = '26'; rad.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  assert.equal(await admin.locator('#cv-preview').evaluate(el => getComputedStyle(el).paddingLeft), '34px');
+  assert.equal(await admin.locator('#cv-preview').evaluate(el => getComputedStyle(el).borderTopLeftRadius), '26px');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.cvPadding === 34 && v.data?.settings?.cvRadius === 26; }, null, { timeout: 15000 });
+  await page.setViewportSize({ width: 1440, height: 1050 }); // corner radius applies to the desktop card (the mobile drawer stays square)
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).paddingLeft), '34px');
+  assert.equal(await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).borderTopLeftRadius), '26px');
+  assert.equal(await page.locator('.profile-contacts a').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)'); // contact links follow the chosen accent (#2563eb)
+  if (await page.locator('.profile-contact-text').count()) assert.equal(await page.locator('.profile-contact-text').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)');
+  await page.setViewportSize({ width: 390, height: 844 }); // back to the mobile viewport the flows below expect
   // bare-domain resume links get https:// instead of resolving under our own domain
   await admin.locator('#cv-fullurl').fill('jobvision.ir/cv/47050951-140900');
   await admin.locator('#save-btn').click();

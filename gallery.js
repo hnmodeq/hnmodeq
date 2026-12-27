@@ -137,6 +137,9 @@
     aside.classList.add({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
     const cvBg = C.safe(state.settings.cvBackground);
     aside.style.background = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(cvBg) ? cvBg : '';
+    const clampPx = (v, d, max) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : d; };
+    aside.style.setProperty('--cv-pad', `${clampPx(state.settings.cvPadding, 20, 60)}px`);
+    aside.style.setProperty('--cv-radius', `${clampPx(state.settings.cvRadius, 16, 48)}px`);
     const avatar = C.safe(state.settings.brandImage);
     const sec = (key, title, body) => !hidden.has(key) && body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
     const skillRow = skill => {
