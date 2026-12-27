@@ -119,48 +119,10 @@
     return block;
   }
 
-  // Structured CV list editors (skills/languages pairs, generic
-  // title rows, experience cards). Typing updates state in place;
-  // editors only re-render on add/remove/load (never while typing).
-  const PROF_EDITORS = {
-    'prof-skills': { key: 'skills', type: 'pair', levelSelect: true },
-    'prof-languages': { key: 'languages', type: 'pair' },
-    'prof-education': { key: 'education', type: 'rows', fields: ['degree', 'org', 'period'] },
-    'prof-courses': { key: 'courses', type: 'rows', fields: ['title', 'meta'] },
-    'prof-projects': { key: 'projects', type: 'rows', fields: ['title', 'meta'] },
-    'prof-experiences': { key: 'experiences', type: 'experience' }
-  };
-  const PROF_PLACEHOLDERS = { degree: 'مدرک / رشته', org: 'مرکز / سازمان', period: 'بازه زمانی', title: 'عنوان', meta: 'توضیح کوتاه', name: 'نام' };
-  const SKILL_LEVELS = ['', 'مقدماتی', 'متوسط', 'پیشرفته', 'حرفه‌ای'];
   function profileArr(key) {
     if (!state.settings.profile || typeof state.settings.profile !== 'object') state.settings.profile = {};
     if (!Array.isArray(state.settings.profile[key])) state.settings.profile[key] = [];
     return state.settings.profile[key];
-  }
-  function renderProfEditor(id) {
-    const cfg = PROF_EDITORS[id], box = document.getElementById(id);
-    if (!cfg || !box) return;
-    const items = profileArr(cfg.key);
-    if (!items.length) { box.innerHTML = '<p class="prof-empty">هنوز موردی ثبت نشده است؛ با دکمهٔ زیر اضافه کنید.</p>'; return; }
-    if (cfg.type === 'pair') {
-      box.innerHTML = items.map((item, i) => {
-        const level = cfg.levelSelect
-          ? `<select class="pair-level" data-idx="${i}" data-field="level" aria-label="سطح">${SKILL_LEVELS.concat(SKILL_LEVELS.includes(item.level || '') ? [] : [item.level || '']).map(level => `<option value="${esc(level)}" ${(item.level || '') === level ? 'selected' : ''}>${level || 'بدون سطح'}</option>`).join('')}</select>`
-          : `<input class="pair-level" data-idx="${i}" data-field="level" value="${esc(item.level || '')}" placeholder="سطح (مثلاً بالاتر از متوسط)" maxlength="60">`;
-        return `<div class="pair-row"><input class="pair-name" data-idx="${i}" data-field="name" value="${esc(item.name || '')}" placeholder="نام" maxlength="80" dir="auto">${level}<button type="button" class="button button--danger button--small prof-remove" data-idx="${i}">حذف</button></div>`;
-      }).join('');
-    } else if (cfg.type === 'rows') {
-      box.innerHTML = items.map((item, i) => `<div class="pair-row">${cfg.fields.map(field => `<input class="row-input" data-idx="${i}" data-field="${field}" value="${esc(item[field] || '')}" placeholder="${PROF_PLACEHOLDERS[field] || field}" maxlength="160">`).join('')}<button type="button" class="button button--danger button--small prof-remove" data-idx="${i}">حذف</button></div>`).join('');
-    } else {
-      box.innerHTML = items.map((item, i) => `<div class="exp-card"><div class="pair-row exp-head"><input class="row-input" data-idx="${i}" data-field="role" value="${esc(item.role || '')}" placeholder="عنوان شغلی" maxlength="160"><button type="button" class="button button--danger button--small prof-remove" data-idx="${i}">حذف</button></div><div class="pair-row"><input class="row-input" data-idx="${i}" data-field="org" value="${esc(item.org || '')}" placeholder="شرکت / سازمان" maxlength="160"><input class="row-input" data-idx="${i}" data-field="period" value="${esc(item.period || '')}" placeholder="بازه زمانی" maxlength="80"></div><textarea class="exp-bullets" data-idx="${i}" data-field="bullets" rows="3" placeholder="شرح وظایف و دستاوردها — هر مورد در یک خط">${esc((item.bullets || []).join('\n'))}</textarea></div>`).join('');
-    }
-  }
-  function renderProfileEditors() {
-    for (const id of Object.keys(PROF_EDITORS)) {
-      const box = document.getElementById(id);
-      if (!box || box.contains(document.activeElement)) continue; // never steal focus while typing
-      renderProfEditor(id);
-    }
   }
   const THEME_FIELDS = [['accent', 'theme-accent'], ['accent2', 'theme-accent2'], ['background', 'theme-background'], ['surface', 'theme-surface'], ['text', 'theme-text']];
   const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -175,79 +137,59 @@
     }
     applyAdminTheme();
   }
-  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website'], ['profile-fulltext', 'fullResumeText'], ['profile-fullurl', 'fullResumeUrl']];
-  function renderProfileSettings() {
-    const profile = (state.settings && state.settings.profile) || {};
-    for (const [id, key] of PROFILE_FIELDS) {
-      const el = document.getElementById(id);
-      if (el && document.activeElement !== el) el.value = profile[key] || '';
-    }
-    for (const [id, key] of [['profile-softskills', 'softSkills'], ['profile-achievements', 'achievements']]) {
-      const el = document.getElementById(id);
-      if (el && document.activeElement !== el) el.value = (Array.isArray(profile[key]) ? profile[key] : []).join('\n');
-    }
-    renderProfileEditors();
-    const preview = $('#profile-preview'), removeImg = $('#profile-remove-img');
-    const image = state.settings.brandImage || '';
-    if (preview) { preview.src = image; preview.hidden = !image; }
-    if (removeImg) removeImg.hidden = !image;
-    const cvSize = document.getElementById('profile-cvsize');
-    if (cvSize && document.activeElement !== cvSize) cvSize.value = state.settings.cvTextSize || 'md';
-    renderCvPreview();
-  }
+  function renderProfileSettings() { renderCvPreview(); }
   function renderCvPreview() {
     const preview = document.getElementById('cv-preview');
     if (!preview || preview.contains(document.activeElement)) return;
     const profile = (state.settings && state.settings.profile) || {};
+    const cvSize = document.getElementById('profile-cvsize');
+    if (cvSize && document.activeElement !== cvSize) cvSize.value = state.settings.cvTextSize || 'md';
     preview.className = 'profile-sidebar cv-preview ' + ({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
-    const profileHref = (kind, value) => {
-      const text = C.safe(value);
-      if (!text) return '';
-      if (/^https?:\/\//i.test(text)) return text;
-      if (kind === 'instagram') return `https://instagram.com/${text.replace(/^@/, '')}`;
-      if (kind === 'linkedin') return `https://www.linkedin.com/in/${text.replace(/^\//, '')}`;
-      if (kind === 'telegram') return `https://t.me/${text.replace(/^@/, '')}`;
-      if (kind === 'website') return `https://${text}`;
-      return '';
-    };
-    const name = C.safe(profile.name), job = C.safe(profile.jobTitle), about = C.safe(profile.about);
-    const contacts = [];
-    const email = C.safe(profile.email);
-    if (email) contacts.push({ key: 'email', label: 'ایمیل', href: `mailto:${email}`, text: email, ltr: true, external: false });
-    for (const [kind, label] of [['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت']]) {
-      const href = profileHref(kind, profile[kind]);
-      if (href) contacts.push({ key: kind, label, href, text: C.safe(profile[kind]), ltr: true, external: true });
-    }
-    const phone = C.safe(profile.phone);
-    if (phone) contacts.push({ key: 'phone', label: 'موبایل', href: `tel:${phone.replace(/[\s-]/g, '')}`, text: phone, ltr: true, external: false });
-    const location = C.safe(profile.location);
-    if (location) contacts.push({ key: 'location', label: 'مکان', href: '', text: location });
-    const skills = (Array.isArray(profile.skills) ? profile.skills : []).filter(skill => skill && C.safe(skill.name));
-    const languages = (Array.isArray(profile.languages) ? profile.languages : []).filter(lang => lang && C.safe(lang.name));
-    const softSkills = (Array.isArray(profile.softSkills) ? profile.softSkills : []).map(C.safe).filter(Boolean);
-    const achievements = (Array.isArray(profile.achievements) ? profile.achievements : []).map(C.safe).filter(Boolean);
-    const experiences = (Array.isArray(profile.experiences) ? profile.experiences : []).filter(exp => exp && (C.safe(exp.role) || C.safe(exp.org)));
-    const education = (Array.isArray(profile.education) ? profile.education : []).filter(edu => edu && (C.safe(edu.degree) || C.safe(edu.org)));
-    const courses = (Array.isArray(profile.courses) ? profile.courses : []).filter(course => course && C.safe(course.title));
-    const projects = (Array.isArray(profile.projects) ? profile.projects : []).filter(project => project && C.safe(project.title));
+    const ed = attrs => `contenteditable="true" ${attrs}`;
+    const delBtn = (key, i) => `<button type="button" class="cv-del" data-remove-item="${key}" data-idx="${i}" title="حذف" aria-label="حذف">×</button>`;
+    const addBtn = (key, label) => `<button type="button" class="cv-add-btn" data-add-item="${key}">+ ${label}</button>`;
+    const sec = (title, body) => `<div class="profile-sec"><h3>${title}</h3>${body}</div>`;
     const avatar = C.safe(state.settings.brandImage);
-    const ed = (attrs) => `contenteditable="true" ${attrs}`;
-    const sec = (title, body) => body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
-    const lines = (items, key) => `<ul class="cv-checks">${items.map((item, i) => `<li ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="text"`)}>${C.esc(item)}</li>`).join('')}</ul>`;
-    preview.innerHTML = `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
-      + `<h2 class="profile-name" ${ed('data-edit="name"')}>${C.esc(name)}</h2>`
-      + `${job ? `<p class="profile-job" ${ed('data-edit="jobTitle"')}>${C.esc(job)}</p>` : ''}`
-      + `${about ? `<p class="profile-about" ${ed('data-edit="about" data-multiline="true"')}>${C.esc(about)}</p>` : ''}`
-      + `${skills.length ? `<div class="profile-skills">${skills.map((skill, i) => { const level = C.safe(skill.level); const pct = /پیشرفته|حرفه/.test(level) ? 100 : /متوسط/.test(level) ? 65 : /مقدماتی/.test(level) ? 35 : level ? 50 : 0; return `<div class="skill-row"><div class="skill-row-head"><span class="skill-name" dir="ltr" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="name"`)}>${C.esc(skill.name)}</span><span class="skill-level" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="level"`)}>${C.esc(level)}</span></div>${level ? `<div class="skill-bar"><i style="width:${pct}%"></i></div>` : ''}</div>`; }).join('')}</div>` : ''}`
-      + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''} ${ed(`data-edit="${contact.key}"`)}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text" ${ed(`data-edit="${contact.key}"`)}>${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : ''}`
-      + sec('دستاوردها', achievements.length ? lines(achievements, 'achievements') : '')
-      + sec('زبان‌ها', languages.length ? `<ul class="cv-lines">${languages.map((lang, i) => `<li><span ${ed(`data-edit-list="languages" data-idx="${i}" data-field="name"`)}>${C.esc(lang.name)}</span><small ${ed(`data-edit-list="languages" data-idx="${i}" data-field="level"`)}>${C.esc(lang.level || '')}</small></li>`).join('')}</ul>` : '')
-      + sec('سوابق کاری', experiences.map((exp, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="experiences" data-idx="${i}" data-field="role"`)}>${C.esc(exp.role || '')}</div>${[C.safe(exp.org), C.safe(exp.period)].filter(Boolean).length ? `<div class="cv-item-meta">${C.esc([C.safe(exp.org), C.safe(exp.period)].filter(Boolean).join(' · '))}</div>` : ''}${Array.isArray(exp.bullets) && exp.bullets.map(C.safe).filter(Boolean).length ? `<ul class="cv-bullets">${exp.bullets.map(C.safe).filter(Boolean).map((bullet, j) => `<li ${ed(`data-edit-list="experiences" data-idx="${i}" data-field="bullets" data-bullet="${j}" data-multiline="true"`)}>${C.esc(bullet)}</li>`).join('')}</ul>` : ''}</div>`).join(''))
-      + sec('تحصیلات', education.map((edu, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="education" data-idx="${i}" data-field="degree"`)}>${C.esc(edu.degree || '')}</div>${[C.safe(edu.org), C.safe(edu.period)].filter(Boolean).length ? `<div class="cv-item-meta">${C.esc([C.safe(edu.org), C.safe(edu.period)].filter(Boolean).join(' · '))}</div>` : ''}</div>`).join(''))
-      + sec('دوره‌های آموزشی', courses.map((course, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="courses" data-idx="${i}" data-field="title"`)}>${C.esc(course.title || '')}</div>${C.safe(course.meta) ? `<div class="cv-item-meta">${C.esc(course.meta)}</div>` : ''}</div>`).join(''))
-      + sec('پروژه‌ها و تجربیات', projects.map((project, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="projects" data-idx="${i}" data-field="title"`)}>${C.esc(project.title || '')}</div>${C.safe(project.meta) ? `<div class="cv-item-meta">${C.esc(project.meta)}</div>` : ''}</div>`).join(''))
-      + sec('مهارت‌های تکمیلی', softSkills.length ? lines(softSkills, 'softSkills') : '')
-      + (C.safe(profile.fullResumeUrl) ? `<a class="profile-full" href="${C.esc(profile.fullResumeUrl)}" ${ed('data-edit="fullResumeText"')}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>` : '');
+    const avatarHtml = `<div class="cv-avatar-wrap" title="برای تغییر عکس کلیک کنید">${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : '<span class="cv-avatar-ph">افزودن عکس پروفایل</span>'}<span class="cv-avatar-hint">تغییر عکس</span>${avatar ? '<button type="button" class="cv-remove-avatar" data-cv-remove-avatar title="حذف عکس" aria-label="حذف عکس">×</button>' : ''}</div>`;
+    const contactDefs = [['email', 'ایمیل'], ['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت'], ['phone', 'موبایل'], ['location', 'مکان']];
+    const contactsHtml = `<ul class="profile-contacts">${contactDefs.map(([key, label]) => `<li><span>${label}</span><span class="profile-contact-text" dir="auto" ${ed(`data-edit="${key}" data-ph="${label}"`)}>${C.esc(C.safe(profile[key]))}</span></li>`).join('')}</ul>`;
+    const skills = Array.isArray(profile.skills) ? profile.skills : [];
+    const skillPct = level => /پیشرفته|حرفه/.test(level) ? 100 : /متوسط/.test(level) ? 65 : /مقدماتی/.test(level) ? 35 : level ? 50 : 0;
+    const skillsHtml = skills.map((skill, i) => {
+      const level = C.safe(skill && skill.level);
+      return `<div class="skill-row cv-item">${delBtn('skills', i)}<div class="skill-row-head"><span class="skill-name" dir="ltr" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="name" data-ph="نام نرم‌افزار"`)}>${C.esc(C.safe(skill && skill.name))}</span><span class="skill-level" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="level" data-ph="سطح"`)}>${C.esc(level)}</span></div>${level ? `<div class="skill-bar"><i style="width:${skillPct(level)}%"></i></div>` : ''}</div>`;
+    }).join('') + addBtn('skills', 'افزودن نرم‌افزار');
+    const linesHtml = (key, label, ph) => {
+      const items = Array.isArray(profile[key]) ? profile[key] : [];
+      return `<ul class="cv-checks">${items.map((item, i) => `<li ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="text" data-ph="${ph}"`)}>${C.esc(C.safe(item))}</li>${delBtn(key, i)}`).join('')}</ul>` + addBtn(key, label);
+    };
+    const languages = Array.isArray(profile.languages) ? profile.languages : [];
+    const languagesHtml = `<ul class="cv-lines">${languages.map((lang, i) => `<li><span ${ed(`data-edit-list="languages" data-idx="${i}" data-field="name" data-ph="نام زبان"`)}>${C.esc(C.safe(lang && lang.name))}</span><small ${ed(`data-edit-list="languages" data-idx="${i}" data-field="level" data-ph="سطح"`)}>${C.esc(C.safe(lang && lang.level))}</small>${delBtn('languages', i)}</li>`).join('')}</ul>` + addBtn('languages', 'افزودن زبان');
+    const metaPair = (key, i, org, period) => `<div class="cv-item-meta"><span ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="org" data-ph="شرکت / سازمان"`)}>${C.esc(org)}</span>${org && period ? ' · ' : ''}<span ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="${key === 'education' ? 'period' : 'period'}" data-ph="بازه زمانی"`)}>${C.esc(period)}</span></div>`;
+    const experiences = Array.isArray(profile.experiences) ? profile.experiences : [];
+    const experiencesHtml = experiences.map((exp, i) => {
+      const bullets = Array.isArray(exp && exp.bullets) ? exp.bullets : [];
+      return `<div class="cv-item">${delBtn('experiences', i)}<div class="cv-item-title" ${ed(`data-edit-list="experiences" data-idx="${i}" data-field="role" data-ph="عنوان شغلی"`)}>${C.esc(C.safe(exp && exp.role))}</div>${metaPair('experiences', i, C.safe(exp && exp.org), C.safe(exp && exp.period))}<ul class="cv-bullets">${bullets.map((bullet, j) => `<li ${ed(`data-edit-list="experiences" data-idx="${i}" data-field="bullets" data-bullet="${j}" data-multiline="true" data-ph="شرح وظایف…"`)}>${C.esc(C.safe(bullet))}<button type="button" class="cv-bullet-del" data-remove-bullet="1" data-idx="${i}" data-bullet="${j}" title="حذف" aria-label="حذف">×</button></li>`).join('')}</ul><button type="button" class="cv-add-btn" data-add-bullet="1" data-idx="${i}">+ افزودن مورد</button></div>`;
+    }).join('') + addBtn('experiences', 'افزودن سابقه کاری');
+    const rowsHtml = (key, titleField, titlePh, addLabel) => {
+      const items = Array.isArray(profile[key]) ? profile[key] : [];
+      return items.map((item, i) => `<div class="cv-item">${delBtn(key, i)}<div class="cv-item-title" ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="${titleField}" data-ph="${titlePh}"`)}>${C.esc(C.safe(item && item[titleField]))}</div>${key === 'education' ? metaPair(key, i, C.safe(item && item.org), C.safe(item && item.period)) : `<div class="cv-item-meta" ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="meta" data-ph="توضیح کوتاه"`)}>${C.esc(C.safe(item && item.meta))}</div>`}</div>`).join('') + addBtn(key, addLabel);
+    };
+    preview.innerHTML = avatarHtml
+      + `<h2 class="profile-name" ${ed('data-edit="name" data-ph="نام و نام خانوادگی"')}>${C.esc(C.safe(profile.name))}</h2>`
+      + `<p class="profile-job" ${ed('data-edit="jobTitle" data-ph="عنوان شغلی"')}>${C.esc(C.safe(profile.jobTitle))}</p>`
+      + `<p class="profile-about" ${ed('data-edit="about" data-multiline="true" data-ph="درباره من…"')}>${C.esc(C.safe(profile.about))}</p>`
+      + `<div class="profile-skills">${skillsHtml}</div>`
+      + contactsHtml
+      + sec('دستاوردها', linesHtml('achievements', 'افزودن دستاورد', 'دستاورد جدید'))
+      + sec('زبان‌ها', languagesHtml)
+      + sec('سوابق کاری', experiencesHtml)
+      + sec('تحصیلات', rowsHtml('education', 'degree', 'مدرک / رشته', 'افزودن تحصیل'))
+      + sec('دوره‌های آموزشی', rowsHtml('courses', 'title', 'عنوان دوره', 'افزودن دوره آموزشی'))
+      + sec('پروژه‌ها و تجربیات', rowsHtml('projects', 'title', 'عنوان پروژه', 'افزودن پروژه'))
+      + sec('مهارت‌های تکمیلی', linesHtml('softSkills', 'افزودن مهارت', 'مهارت جدید'))
+      + `<a class="profile-full" href="#" ${ed('data-edit="fullResumeText" data-ph="متن دکمه"')}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>`
+      + `<div class="cv-url-row"><span>لینک دکمه:</span><input id="cv-fullurl" dir="ltr" value="${C.esc(C.safe(profile.fullResumeUrl))}" placeholder="/home"></div>`;
   }
   function renderPlayerSettings() {
     const settings = state.settings || {};
@@ -476,73 +418,73 @@
   $('#transcode-all').addEventListener('click', transcodeAll);
   $('#save-btn').addEventListener('click', saveNow);
   $('#discard-btn').addEventListener('click', discardChanges);
-  for (const [id, key] of PROFILE_FIELDS) {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value }; markDirty(); renderCvPreview(); });
-  }
-  for (const [id, key] of [['profile-softskills', 'softSkills'], ['profile-achievements', 'achievements']]) {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value.split('\n').map(value => value.trim()).filter(Boolean) }; markDirty(); renderCvPreview(); });
-  }
-  for (const [id, cfg] of Object.entries(PROF_EDITORS)) {
-    const box = document.getElementById(id);
-    if (!box) continue;
-    box.addEventListener('input', event => {
-      const field = event.target.dataset.field, idx = Number(event.target.dataset.idx);
-      if (!field || Number.isNaN(idx)) return;
-      const item = profileArr(cfg.key)[idx];
-      if (!item) return;
-      if (field === 'bullets') item.bullets = event.target.value.split('\n').map(value => value.trim()).filter(Boolean);
-      else item[field] = event.target.value;
-      markDirty(); renderCvPreview();
-    });
-    box.addEventListener('click', event => {
-      const btn = event.target.closest('.prof-remove');
-      if (!btn) return;
-      profileArr(cfg.key).splice(Number(btn.dataset.idx), 1);
-      renderProfEditor(id); markDirty(); renderCvPreview();
-    });
-  }
-  $('#profile-panel')?.addEventListener('click', event => {
-    const btn = event.target.closest('[data-prof-add]');
-    if (!btn) return;
-    const blanks = { skills: { name: '', level: '' }, languages: { name: '', level: '' }, experience: { role: '', org: '', period: '', bullets: [] }, education: { degree: '', org: '', period: '' }, courses: { title: '', meta: '' }, projects: { title: '', meta: '' } };
-    const keyOfKind = { skills: 'skills', languages: 'languages', experience: 'experiences', education: 'education', courses: 'courses', projects: 'projects' };
-    const idOfKind = { skills: 'prof-skills', languages: 'prof-languages', experience: 'prof-experiences', education: 'prof-education', courses: 'prof-courses', projects: 'prof-projects' };
-    const kind = btn.dataset.profAdd, key = keyOfKind[kind];
-    if (!key || !blanks[kind]) return;
-    profileArr(key).push({ ...blanks[kind] });
-    renderProfEditor(idOfKind[kind]); markDirty(); renderCvPreview();
-    const box = document.getElementById(idOfKind[kind]);
-    box?.querySelectorAll(`[data-idx="${profileArr(key).length - 1}"]`)[0]?.focus();
-  });
   const previewEl = document.getElementById('cv-preview');
-  previewEl?.addEventListener('click', event => { if (event.target.closest('a')) event.preventDefault(); });
+  previewEl?.addEventListener('click', event => {
+    if (event.target.closest('[data-cv-remove-avatar]')) {
+      event.preventDefault();
+      state.settings.brandImage = '';
+      renderCvPreview(); markDirty();
+      return;
+    }
+    const del = event.target.closest('[data-remove-item]');
+    if (del) {
+      profileArr(del.dataset.removeItem).splice(Number(del.dataset.idx), 1);
+      renderCvPreview(); markDirty();
+      return;
+    }
+    const delBullet = event.target.closest('[data-remove-bullet]');
+    if (delBullet) {
+      const exp = profileArr('experiences')[Number(delBullet.dataset.idx)];
+      if (exp && Array.isArray(exp.bullets)) exp.bullets.splice(Number(delBullet.dataset.bullet), 1);
+      renderCvPreview(); markDirty();
+      return;
+    }
+    const addBullet = event.target.closest('[data-add-bullet]');
+    if (addBullet) {
+      const idx = Number(addBullet.dataset.idx), exp = profileArr('experiences')[idx];
+      if (exp) { if (!Array.isArray(exp.bullets)) exp.bullets = []; exp.bullets.push(''); }
+      renderCvPreview(); markDirty();
+      previewEl.querySelector(`[data-edit-list="experiences"][data-idx="${idx}"][data-field="bullets"]`)?.focus();
+      return;
+    }
+    const add = event.target.closest('[data-add-item]');
+    if (add) {
+      const blanks = { skills: { name: '', level: '' }, languages: { name: '', level: '' }, achievements: '', softSkills: '', experiences: { role: '', org: '', period: '', bullets: [''] }, education: { degree: '', org: '', period: '' }, courses: { title: '', meta: '' }, projects: { title: '', meta: '' } };
+      const key = add.dataset.addItem;
+      if (!(key in blanks)) return;
+      const blank = blanks[key];
+      profileArr(key).push(typeof blank === 'object' ? JSON.parse(JSON.stringify(blank)) : blank);
+      renderCvPreview(); markDirty();
+      previewEl.querySelector(`[data-edit-list="${key}"][data-idx="${profileArr(key).length - 1}"]`)?.focus();
+      return;
+    }
+    if (event.target.closest('.cv-avatar-wrap')) { document.getElementById('profile-file')?.click(); return; }
+    if (event.target.closest('a')) event.preventDefault();
+  });
   previewEl?.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     const el = event.target.closest('[contenteditable]');
     if (el && !el.hasAttribute('data-multiline')) { event.preventDefault(); el.blur(); }
   });
   previewEl?.addEventListener('input', event => {
+    if (event.target.id === 'cv-fullurl') {
+      state.settings.profile = { ...(state.settings.profile || {}), fullResumeUrl: event.target.value.trim() };
+      markDirty();
+      return;
+    }
     const el = event.target.closest('[data-edit], [data-edit-list]');
     if (!el) return;
     const text = el.innerText.replace(/\u00a0/g, ' ').trim();
     if (el.dataset.edit) {
-      const key = el.dataset.edit;
-      state.settings.profile = { ...(state.settings.profile || {}), [key]: text };
-      const idByKey = { name: 'profile-name', jobTitle: 'profile-job', about: 'profile-about', email: 'profile-email', phone: 'profile-phone', location: 'profile-location', instagram: 'profile-instagram', linkedin: 'profile-linkedin', telegram: 'profile-telegram', website: 'profile-website', fullResumeText: 'profile-fulltext' };
-      const input = idByKey[key] ? document.getElementById(idByKey[key]) : null;
-      if (input && document.activeElement !== input) input.value = text;
-    } else {
-      const list = profileArr(el.dataset.editList), idx = Number(el.dataset.idx), field = el.dataset.field;
-      if (Number.isNaN(idx) || !list[idx]) return;
-      if (field === 'text') list[idx] = text;
-      else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = text; }
-      else list[idx][field] = text;
-      const taId = { achievements: 'profile-achievements', softSkills: 'profile-softskills' }[el.dataset.editList];
-      const textarea = taId ? document.getElementById(taId) : null;
-      if (textarea && document.activeElement !== textarea) textarea.value = list.map(C.safe).filter(Boolean).join('\n');
+      state.settings.profile = { ...(state.settings.profile || {}), [el.dataset.edit]: text };
+      markDirty();
+      return;
     }
+    const list = profileArr(el.dataset.editList), idx = Number(el.dataset.idx), field = el.dataset.field;
+    if (Number.isNaN(idx) || !(idx in list)) return;
+    if (field === 'text') list[idx] = text;
+    else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = text; }
+    else list[idx][field] = text;
     markDirty();
   });
   function applyAdminTheme() {
@@ -570,7 +512,6 @@
   $('#theme-reset')?.addEventListener('click', () => { state.settings.theme = { ...(C.DEFAULT_THEME || {}) }; renderThemeSettings(); markDirty(); toast('رنگ‌های پیش‌فرض انتخاب شدند؛ برای اعمال «ذخیره و اعمال» را بزنید.'); });
   $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(); markDirty(); });
   $('#set-title')?.addEventListener('input', event => { state.settings.siteTitle = event.target.value.trim().slice(0, 120); markDirty(); });
-  $('#profile-remove-img')?.addEventListener('click', () => { state.settings.brandImage = ''; renderProfileSettings(); markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
     if (!file) return;

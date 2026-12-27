@@ -143,7 +143,9 @@ const C = require('../gallery-core.js');
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.loop === true && v.data?.settings?.columns === 6; }, null, { timeout: 15000 });
   // resume sidebar: draft edit + save, then visible on the homepage right column
-  await admin.locator('#profile-about').fill('درباره تست رزومه');
+  await admin.locator('#cv-preview .profile-about').click();
+  await admin.keyboard.press('Control+a');
+  await admin.keyboard.type('درباره تست رزومه');
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.about === 'درباره تست رزومه'; }, null, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
@@ -161,25 +163,31 @@ const C = require('../gallery-core.js');
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.section-name-en').count(), 0);
   // structured CV editors + site color panel
-  assert.ok(await admin.locator('#prof-skills .pair-row').count() >= 5);
-  assert.equal(await admin.locator('#prof-experiences .exp-card').count(), 5);
+  assert.ok(await admin.locator('#cv-preview .skill-row').count() >= 5);
+  assert.equal(await admin.locator('#cv-preview [data-edit-list="experiences"][data-field="role"]').count(), 5);
   assert.equal(await admin.locator('#theme-panel').isVisible(), true);
   // settings panels sit above the sections management
   assert.equal(await admin.evaluate(() => { const p = document.querySelector('#profile-panel'), pool = document.querySelector('#pool-panel'); return !!(p && pool && (p.compareDocumentPosition(pool) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
   assert.equal(await admin.locator('#cv-preview .profile-name').getAttribute('contenteditable'), 'true');
-  // preview sits on the RIGHT of the resume form (like the CV column on the homepage)
-  assert.equal(await admin.evaluate(() => { const p = document.querySelector('.cv-preview-col').getBoundingClientRect(), f = document.querySelector('.profile-form-col').getBoundingClientRect(); return p.left > f.left; }), true);
-  // preview scrollbar reserves its gutter (never overlaps the text)
-  assert.ok((await admin.locator('#cv-preview').evaluate(el => getComputedStyle(el).scrollbarGutter)).includes('stable'));
+  // the CV editor column sits on the RIGHT of the workspace (like the homepage CV column);
+  // the left side belongs to theme/videos/sections, with no resume form over it
+  assert.equal(await admin.evaluate(() => { const p = document.querySelector('#profile-panel').getBoundingClientRect(), m = document.querySelector('.workspace-main').getBoundingClientRect(); return p.left > m.left; }), true);
+  assert.equal(await admin.locator('.workspace-side #profile-about, .workspace-side .profile-edit').count(), 0);
+  // homepage CV sidebar scrollbar reserves its gutter (never overlaps the text)
+  assert.ok((await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).scrollbarGutter)).includes('stable'));
   // display settings live inside the videos area (after the pool, before the sections)
   assert.equal(await admin.evaluate(() => { const pool = document.querySelector('#pool-panel'), pl = document.querySelector('#player-panel'); return !!(pool && pl && (pool.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
   assert.equal(await admin.locator('html').evaluate(el => el.style.getPropertyValue('--admin-cols')), '6'); // chips mirror homepage columns
-  // inline-edit the CV name directly in the live preview + full-resume button text via form
+  // inline-edit directly inside the CV column: name, full-resume button text, first skill
   await admin.locator('#cv-preview .profile-name').click();
   await admin.keyboard.press('Control+a');
   await admin.keyboard.type('نام پریویو');
-  await admin.locator('#profile-fulltext').fill('رزومهٔ کامل من');
-  await admin.locator('#prof-skills .pair-name').first().fill('TestSkillXYZ');
+  await admin.locator('#cv-preview .profile-full').click();
+  await admin.keyboard.press('Control+a');
+  await admin.keyboard.type('رزومهٔ کامل من');
+  await admin.locator('#cv-preview .skill-name').first().click();
+  await admin.keyboard.press('Control+a');
+  await admin.keyboard.type('TestSkillXYZ');
   await admin.evaluate(() => { const el = document.querySelector('#theme-accent'); el.value = '#2563eb'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.equal(await admin.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--purple').trim()), '#2563eb'); // admin panel recolors live
   assert.equal(await admin.locator('#save-btn').isDisabled(), false);
