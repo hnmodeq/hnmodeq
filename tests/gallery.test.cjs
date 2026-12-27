@@ -66,7 +66,11 @@ test('gallery is the homepage and no hover play icon exists', () => {
   for (const gone of ['gallery-hero', 'gallery-toolbar', 'gallery-meta', 'gallery-end', 'gallery-nav']) assert.equal(home.includes(gone), false, `index.html must not contain ${gone}`);
   for (const gone of ['card-duration', 'card-badge', 'card-preview']) assert.equal(js.includes(gone), false, `gallery.js must not contain ${gone}`);
   assert.match(js, /sectionId/);
-  assert.match(js, /applyBrand/);
+  // header removed entirely; no brand/English chrome on the homepage
+  assert.equal(js.includes('applyBrand'), false);
+  assert.equal(home.includes('gallery-header'), false);
+  assert.equal(home.includes('brand-en'), false);
+  assert.equal(js.includes('section-name-en'), false);
   const apiSrc = fs.readFileSync(path.join(root, 'api/gallery.js'), 'utf8');
   assert.match(apiSrc, /action === 'login'/);
   assert.match(apiSrc, /gallery\/state\.json/);
@@ -88,9 +92,13 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(home, /id="profile-toggle"/);
   assert.match(home, /id="profile-backdrop"/);
   assert.match(js, /card-hover-video/);
-  assert.match(js, /hideEn/);
+  assert.match(js, /card-hover-video/);
   const adminJs = fs.readFileSync(path.join(root, 'gallery-admin.js'), 'utf8');
-  assert.match(adminJs, /sec-hide-en/);
+  assert.equal(adminJs.includes('sec-hide-en'), false);
+  assert.equal(adminJs.includes('sec-name-en'), false);
+  assert.match(adminJs, /data-sec-upload/);
+  assert.equal(adminHtml.includes('id="brand-panel"'), false);
+  assert.match(adminHtml, /id="profile-file"/);
   assert.match(adminHtml, /id="profile-location"/);
   assert.match(adminHtml, /id="profile-skills"/);
   assert.match(adminJs, /saveNow/);

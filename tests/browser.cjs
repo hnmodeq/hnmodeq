@@ -34,9 +34,12 @@ const C = require('../gallery-core.js');
   // desktop: profile column visible on the right, no hamburger
   assert.equal(await page.locator('#profile-sidebar').isVisible(), true);
   assert.equal(await page.locator('#profile-toggle').isVisible(), false);
+  assert.equal(await page.locator('.gallery-header').count(), 0);
+  assert.equal(await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   // hover preview: muted video starts playing over the poster, stops on leave
   await page.locator('.gallery-card').first().hover();
-  await page.waitForFunction(() => { const card = document.querySelector('.gallery-card'); const video = card?.querySelector('.card-hover-video'); return card?.classList.contains('is-previewing') && video && video.readyState >= 2; }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const card = document.querySelector('.gallery-card'); const video = card?.querySelector('.card-hover-video'); return card?.classList.contains('is-previewing') && video && video.readyState >= 2 && video.currentTime > 0.4; }, null, { timeout: 20000 });
+  assert.equal(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el).transform), 'none'); // no push-up hover effect
   await page.mouse.move(8, 8);
   await page.waitForFunction(() => !document.querySelector('.gallery-card')?.classList.contains('is-previewing'), null, { timeout: 5000 });
   const firstCardLabel = await page.locator('.gallery-card').first().getAttribute('aria-label');
@@ -81,6 +84,7 @@ const C = require('../gallery-core.js');
   await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('.section-block');
   // seeded starter layout: 3 default sections, every video distributed, save bar clean
   assert.equal(await admin.locator('.section-block').count(), 3);
+  assert.equal(await admin.locator('[data-sec-upload]').count(), 3);
   assert.equal(await admin.locator('#pool .video-chip').count(), 0);
   assert.equal(await admin.locator('.video-chip').count(), 11);
   assert.equal(await admin.locator('#save-btn').isDisabled(), true);
@@ -125,17 +129,9 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('.gallery-card').count(), 11);
   assert.equal(await page.locator('.gallery-section').count(), 3);
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-sections-home.png'), fullPage: true });
-  // brand titles: draft edit + single save
+  // (brand panel removed: header is gone; profile image lives in the resume panel now)
   await admin.goto(`${base}/admin`, { waitUntil: 'networkidle' });
   await admin.waitForSelector('#admin-workspace:not([hidden])');
-  await admin.locator('#brand-fa').fill('برند تست');
-  await admin.locator('#brand-en').fill('TEST BRAND');
-  assert.equal(await admin.locator('#save-btn').isDisabled(), false);
-  await admin.locator('#save-btn').click();
-  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.brandFa === 'برند تست'; }, null, { timeout: 15000 });
-  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
-  assert.equal(await page.locator('#brand-fa').textContent(), 'برند تست');
-  assert.equal(await page.locator('#brand-en').textContent(), 'TEST BRAND');
   // player settings via the same save button
   await admin.locator('#set-loop').check();
   await admin.locator('#set-columns').selectOption('6');
@@ -156,12 +152,9 @@ const C = require('../gallery-core.js');
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-profile.png') });
   await page.locator('#profile-backdrop').click({ position: { x: 8, y: 8 } });
   await page.waitForFunction(() => !document.querySelector('#profile-sidebar')?.classList.contains('is-open'), null, { timeout: 5000 });
-  // hide the English subtitle of the first section
-  await admin.locator('.sec-hide-en').first().uncheck();
-  await admin.locator('#save-btn').click();
-  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.[0]?.hideEn === true; }, null, { timeout: 15000 });
+  // English section subtitles are gone entirely
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
-  assert.equal(await page.locator('.section-name-en').count(), 2);
+  assert.equal(await page.locator('.section-name-en').count(), 0);
   // add a section (draft) and save
   await admin.locator('#add-section').click();
   await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });

@@ -85,7 +85,7 @@
     const options = secs.length
       ? secs.map(section => `<option value="${esc(section.id)}"${item.sectionId === section.id ? ' selected' : ''}>${esc(section.nameFa || 'بخش بدون نام')}</option>`).join('')
       : '<option value="">بدون بخش</option>';
-    el.innerHTML = `${item.hidden ? '<span class="chip-hidden-badge">مخفی</span>' : ''}<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><span class="chip-row"><select class="move-select" aria-label="انتقال به بخش">${options}</select>${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn" data-hide>${item.hidden ? 'نمایش' : 'مخفی'}</button><button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>`;
+    el.innerHTML = `${item.hidden ? '<span class="chip-hidden-badge">مخفی</span>' : ''}<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><select class="move-select" aria-label="انتقال به بخش">${options}</select><span class="chip-actions">${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn" data-hide>${item.hidden ? 'نمایش' : 'مخفی'}</button><button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>`;
     el.addEventListener('mousedown', event => { if (event.target.matches('input, select, button, textarea')) el.draggable = false; });
     el.addEventListener('mouseup', () => { el.draggable = true; });
     el.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', item.key); event.dataTransfer.effectAllowed = 'move'; el.classList.add('is-dragging'); });
@@ -98,13 +98,12 @@
     block.className = 'section-block admin-panel'; block.dataset.sectionId = section.id;
     block.innerHTML = `<div class="section-edit">
       <label>نام بخش (فارسی)<input class="sec-name-fa" value="${esc(section.nameFa || '')}" placeholder="مثلاً موشن گرافیک" maxlength="80"></label>
-      <label>نام بخش (انگلیسی)<input class="sec-name-en" value="${esc(section.nameEn || '')}" placeholder="MOTION GRAPHICS" dir="ltr" maxlength="80"></label>
       <label class="sec-desc-label">توضیحات بخش<textarea class="sec-desc" rows="2" maxlength="400" placeholder="توضیح کوتاه این بخش…">${esc(section.description || '')}</textarea></label>
-      <label class="sec-en-label"><input type="checkbox" class="sec-hide-en" ${section.hideEn ? '' : 'checked'}> نمایش عنوان انگلیسی در سایت</label>
       <div class="section-actions">
         <button type="button" class="button button--secondary button--small" data-sec-up aria-label="انتقال بخش به بالا" ${index === 0 ? 'disabled' : ''}>↑ انتقال به بالا</button>
         <button type="button" class="button button--secondary button--small" data-sec-down aria-label="انتقال بخش به پایین" ${index === sections().length - 1 ? 'disabled' : ''}>↓ انتقال به پایین</button>
         <button type="button" class="button button--danger button--small" data-sec-delete>حذف بخش</button>
+        <button type="button" class="button button--secondary button--small" data-sec-upload>آپلود در این بخش</button>
         <span class="sec-count">${fa(own.length)} ویدیو</span>
       </div>
     </div>
@@ -115,15 +114,6 @@
     return block;
   }
 
-  function renderBrand() {
-    const settings = state.settings || {};
-    const faInput = $('#brand-fa'), enInput = $('#brand-en');
-    if (document.activeElement !== faInput) faInput.value = settings.brandFa || '';
-    if (document.activeElement !== enInput) enInput.value = settings.brandEn || '';
-    const img = $('#brand-preview'), mark = $('#brand-preview-mark'), remove = $('#brand-remove-img');
-    if (settings.brandImage) { img.src = settings.brandImage; img.hidden = false; mark.hidden = true; remove.hidden = false; }
-    else { img.hidden = true; mark.hidden = false; remove.hidden = true; }
-  }
   const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-skills', 'skills'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
   function renderProfileSettings() {
     const profile = (state.settings && state.settings.profile) || {};
@@ -131,6 +121,10 @@
       const el = document.getElementById(id);
       if (el && document.activeElement !== el) el.value = profile[key] || '';
     }
+    const preview = $('#profile-preview'), removeImg = $('#profile-remove-img');
+    const image = state.settings.brandImage || '';
+    if (preview) { preview.src = image; preview.hidden = !image; }
+    if (removeImg) removeImg.hidden = !image;
   }
   function renderPlayerSettings() {
     const settings = state.settings || {};
@@ -152,7 +146,7 @@
     const wrap = $('#sections');
     wrap.replaceChildren();
     secs.forEach((section, index) => wrap.append(sectionBlock(section, index, list.filter(item => item.sectionId === section.id))));
-    renderBrand(); renderPlayerSettings(); renderProfileSettings();
+    renderPlayerSettings(); renderProfileSettings();
   }
 
   // Move a chip visually into its new zone right away (no re-render,
@@ -273,8 +267,12 @@
     const pathname = `gallery/${poster ? 'posters' : 'videos'}/${clean}`;
     return window.GalleryBlobUpload(pathname, file, { access: 'public', handleUploadUrl: '/api/gallery', multipart: !poster && file.size > 20 * 1024 * 1024, headers: { Authorization: `Bearer ${current.token}` }, contentType: file.type || undefined, onUploadProgress: value => { if (progress) progress(value.percentage || 0); } });
   }
-  function openUpload() {
-    modal('آپلود ویدیو', `<form id="upload-form" class="editor-form"><label>فایل ویدیو<input name="video" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" required></label><label>عنوان (اختیاری)<input name="title" maxlength="160" placeholder="عنوان دلخواه"></label><p class="editor-hint">ویدیو بعد از آپلود خودکار داخل یک بخش قرار می‌گیرد؛ می‌توانید آن را با کشیدن به بخش دیگری منتقل کنید و در پایان «ذخیره و اعمال» را بزنید.</p><progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress><p id="editor-error" class="form-error" hidden></p><div class="editor-actions"><button type="button" class="button button--secondary" data-cancel>انصراف</button><button type="submit" class="button button--primary">آپلود</button></div></form>`);
+  function openUpload(sectionId = null) {
+    const targetSection = sectionId ? sections().find(section => section.id === sectionId) : null;
+    const hint = targetSection
+      ? `ویدیو مستقیم داخل بخش «${esc(targetSection.nameFa || 'بدون نام')}» قرار می‌گیرد. در پایان «ذخیره و اعمال» را بزنید تا در سایت نمایش داده شود.`
+      : 'ویدیو بعد از آپلود خودکار داخل یک بخش قرار می‌گیرد؛ می‌توانید آن را با کشیدن به بخش دیگری منتقل کنید و در پایان «ذخیره و اعمال» را بزنید.';
+    modal(targetSection ? 'آپلود ویدیو در بخش' : 'آپلود ویدیو', `<form id="upload-form" class="editor-form"><label>فایل ویدیو<input name="video" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" required></label><label>عنوان (اختیاری)<input name="title" maxlength="160" placeholder="عنوان دلخواه"></label><p class="editor-hint">${hint}</p><progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress><p id="editor-error" class="form-error" hidden></p><div class="editor-actions"><button type="button" class="button button--secondary" data-cancel>انصراف</button><button type="submit" class="button button--primary">آپلود</button></div></form>`);
     $('#upload-form').addEventListener('submit', async event => {
       event.preventDefault();
       const form = event.currentTarget, file = form.elements.video.files[0];
@@ -284,7 +282,7 @@
         const result = await uploadFile(file, false, progress => { const bar = $('#upload-progress'); if (bar) { bar.hidden = false; bar.value = progress; } });
         const key = result.pathname || result.url;
         inventory = [{ key, pathname: key, url: result.url, contentType: file.type, uploadedAt: new Date().toISOString(), size: file.size }, ...inventory.filter(value => C.keyOf(value) !== key)];
-        state.items[key] = { title: form.elements.title.value.trim() || C.titleFromPath(file.name), src: result.url, pathname: key, manual: true, blob: true, uploadedAt: new Date().toISOString(), hidden: false, removed: false, sectionId: null };
+        state.items[key] = { title: form.elements.title.value.trim() || C.titleFromPath(file.name), src: result.url, pathname: key, manual: true, blob: true, uploadedAt: new Date().toISOString(), hidden: false, removed: false, sectionId: targetSection ? targetSection.id : null };
         applySeedToDraft();
         render(); markDirty(); close();
         toast('ویدیو آپلود شد؛ آن را به یک بخش بکشید و ذخیره کنید.');
@@ -317,32 +315,29 @@
   $('#logout').addEventListener('click', () => { D.logout(); $('#login-panel').hidden = false; workspace.hidden = true; $('#logout').hidden = true; $('#admin-status').hidden = true; $('#login-password').value = ''; loaded = false; });
   $('#admin-search').addEventListener('input', event => { query = event.target.value.trim(); render(); });
   $('#add-section').addEventListener('click', addSection);
-  $('#add-video').addEventListener('click', openUpload);
+  $('#add-video').addEventListener('click', () => openUpload());
   $('#transcode-all').addEventListener('click', transcodeAll);
   $('#save-btn').addEventListener('click', saveNow);
   $('#discard-btn').addEventListener('click', discardChanges);
-  $('#brand-fa').addEventListener('input', event => { state.settings.brandFa = event.target.value; markDirty(); });
-  $('#brand-en').addEventListener('input', event => { state.settings.brandEn = event.target.value; markDirty(); });
   for (const [id, key] of PROFILE_FIELDS) {
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value }; markDirty(); });
   }
-  $('#brand-remove-img').addEventListener('click', () => { state.settings.brandImage = ''; renderBrand(); markDirty(); });
-  $('#brand-file').addEventListener('change', async event => {
+  $('#profile-remove-img')?.addEventListener('click', () => { state.settings.brandImage = ''; renderProfileSettings(); markDirty(); });
+  $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
     if (!file) return;
-    try { const result = await uploadFile(file, true); state.settings.brandImage = result.url; renderBrand(); markDirty(); toast('تصویر انتخاب شد؛ برای اعمال در سایت «ذخیره و اعمال» را بزنید.'); }
+    try { const result = await uploadFile(file, true); state.settings.brandImage = result.url; renderProfileSettings(); markDirty(); toast('تصویر انتخاب شد؛ برای اعمال در سایت «ذخیره و اعمال» را بزنید.'); }
     catch (error) { toastError(error); }
   });
 
   workspace.addEventListener('input', event => {
     const target = event.target;
-    if (!(target.classList.contains('sec-name-fa') || target.classList.contains('sec-name-en') || target.classList.contains('sec-desc'))) return;
+    if (!(target.classList.contains('sec-name-fa') || target.classList.contains('sec-desc'))) return;
     const block = target.closest('.section-block'), id = block?.dataset.sectionId;
     const section = sections().find(value => value.id === id);
     if (!section) return;
     section.nameFa = block.querySelector('.sec-name-fa').value;
-    section.nameEn = block.querySelector('.sec-name-en').value;
     section.description = block.querySelector('.sec-desc').value;
     markDirty();
   });
@@ -355,10 +350,6 @@
     } else if (target.classList.contains('move-select')) {
       const key = target.closest('.video-chip')?.dataset.key;
       if (key) moveToDraft(key, target.value || null);
-    } else if (target.classList.contains('sec-hide-en')) {
-      const block = target.closest('.section-block'), id = block?.dataset.sectionId;
-      const section = sections().find(value => value.id === id);
-      if (section) { section.hideEn = !target.checked; markDirty(); }
     } else if (['set-columns', 'set-autoplay', 'set-loop', 'set-muted'].includes(target.id)) {
       state.settings = {
         ...state.settings,
@@ -371,6 +362,8 @@
     }
   });
   workspace.addEventListener('click', event => {
+    const uploadButton = event.target.closest('[data-sec-upload]');
+    if (uploadButton) { openUpload(uploadButton.closest('.section-block')?.dataset.sectionId || null); return; }
     const sectionButton = event.target.closest('[data-sec-up], [data-sec-down], [data-sec-delete]');
     if (sectionButton) {
       const id = sectionButton.closest('.section-block')?.dataset.sectionId;
