@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
    حسین مدق — CV data (single source of truth)
-   Edit this file directly, or use admin.html (پنل مدیریت)
+   Edit this file directly, or use resume-admin.html (پنل مدیریت)
    and export a new version of this file.
    NOTE: private fields live in cv-private.js (panel-only), never on the public site.
    ═══════════════════════════════════════════════════════════ */

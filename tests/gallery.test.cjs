@@ -75,6 +75,9 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.ok(vercel.redirects.some(r => r.source === '/gallery' && r.destination === '/' && r.permanent === true));
   // admin panel lives at /admin
   assert.ok((vercel.rewrites || []).some(r => r.source === '/admin' && r.destination === '/gallery-admin.html'));
+  // the old resume panel moved aside so the filesystem cannot shadow the /admin rewrite
+  assert.equal(fs.existsSync(path.join(root, 'admin.html')), false);
+  assert.equal(fs.existsSync(path.join(root, 'resume-admin.html')), true);
   const adminHtml = fs.readFileSync(path.join(root, 'gallery-admin.html'), 'utf8');
   assert.match(adminHtml, /id="save-btn"/);
   assert.match(adminHtml, /id="discard-btn"/);
