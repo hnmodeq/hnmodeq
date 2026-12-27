@@ -123,17 +123,18 @@
     aside.classList.add({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
     const avatar = C.safe(state.settings.brandImage);
     const sec = (title, body) => body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
-    const skillChip = skill => {
+    const skillRow = skill => {
       const skillName = C.safe(typeof skill === 'string' ? skill : skill.name);
       const level = C.safe(typeof skill === 'string' ? '' : skill.level);
-      return `<span class="skill-chip"><b dir="ltr">${C.esc(skillName)}</b>${level ? `<small>${C.esc(level)}</small>` : ''}</span>`;
+      const pct = /پیشرفته|حرفه/.test(level) ? 100 : /متوسط/.test(level) ? 65 : /مقدماتی/.test(level) ? 35 : level ? 50 : 0;
+      return `<div class="skill-row"><div class="skill-row-head"><span class="skill-name" dir="ltr">${C.esc(skillName)}</span>${level ? `<span class="skill-level">${C.esc(level)}</span>` : ''}</div>${level ? `<div class="skill-bar"><i style="width:${pct}%"></i></div>` : ''}</div>`;
     };
     const metaLine = (title, meta) => `${title ? `<div class="cv-item-title">${C.esc(title)}</div>` : ''}${meta ? `<div class="cv-item-meta">${C.esc(meta)}</div>` : ''}`;
     aside.innerHTML = `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
       + `${name ? `<h2 class="profile-name">${C.esc(name)}</h2>` : ''}`
       + `${job ? `<p class="profile-job">${C.esc(job)}</p>` : ''}`
       + `${about ? `<p class="profile-about">${C.esc(about)}</p>` : ''}`
-      + `${skills.length ? `<div class="profile-skills">${skills.map(skillChip).join('')}</div>` : ''}`
+      + `${skills.length ? `<div class="profile-skills">${skills.map(skillRow).join('')}</div>` : ''}`
       + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text">${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : ''}`
       + sec('دستاوردها', achievements.length ? `<ul class="cv-checks">${achievements.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : '')
       + sec('زبان‌ها', languages.length ? `<ul class="cv-lines">${languages.map(lang => `<li><span>${C.esc(lang.name)}</span>${C.safe(lang.level) ? `<small>${C.esc(lang.level)}</small>` : ''}</li>`).join('')}</ul>` : '')

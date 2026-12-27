@@ -99,7 +99,8 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.equal(css.includes('#6b548f'), false);
   assert.equal(css.includes('#4b365f'), false);
   assert.match(css, /::-webkit-scrollbar-thumb[^{]*\{background:var\(--purple\)/);
-  assert.match(css, /\.skill-chip\{[^}]*color-mix\(in srgb,var\(--purple\)/);
+  assert.match(css, /\.skill-bar i\{[^}]*linear-gradient\(90deg,var\(--purple\),var\(--pink\)\)/);
+  assert.equal(js.includes('skill-chip'), false); // professional skill rows, no pill chips
   assert.equal(adminJs.includes('sec-hide-en'), false);
   assert.equal(adminJs.includes('sec-name-en'), false);
   assert.match(adminJs, /data-sec-upload/);
