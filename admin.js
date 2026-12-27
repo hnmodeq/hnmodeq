@@ -597,7 +597,7 @@ $('#btn-export-json').addEventListener('click', () =>
 $('#btn-export-js').addEventListener('click', () => {
   const js = `/* ═══════════════════════════════════════════════════════════
    ${data.name?.fa || 'حسین مدق'} — CV data (single source of truth)
-   Generated from admin panel. Edit via admin.html or directly here.
+   Generated from admin panel. Edit via resume-admin.html or directly here.
    NOTE: \`private\` fields are NEVER shown on the public site.
    ═══════════════════════════════════════════════════════════ */
 window.CV_DATA_DEFAULTS = ${JSON.stringify(data, null, 2)};
