@@ -7,11 +7,9 @@
   <script src="/gallery-core.js" defer></script><script src="/gallery-data.js" defer></script><script src="/gallery-upload.js" defer></script><script src="/gallery-admin.js" defer></script>
 </head>
 <body class="admin-page">
-  <header class="gallery-header"><div class="gallery-header-inner"><a class="gallery-brand" href="/" aria-label="بازگشت به گالری"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span><span><strong>حسین مدق<span>.</span></strong><small>HNMODEQ STUDIO</small></span></a><nav class="gallery-nav" aria-label="مدیریت"><a href="/">مشاهده گالری ↗</a><button type="button" id="logout" class="nav-admin" hidden>خروج</button></nav></div></header>
+  <header class="gallery-header"><div class="gallery-header-inner"><a class="gallery-brand" href="/" aria-label="بازگشت به گالری"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span><span><strong>حسین مدق<span>.</span></strong><small>HNMODEQ STUDIO</small></span></a></div></header>
 
   <main class="admin-main">
-    <section class="admin-heading"><div><h1>مدیریت <span>گالری</span><i>.</i></h1><p>بخش‌ها را بسازید و ویدیوها را با کشیدن داخل آن‌ها بچینید.</p></div><div id="admin-status" class="admin-status" hidden><i></i><span>وارد شده به‌عنوان مدیر</span></div></section>
-
     <section id="login-panel" class="admin-panel">
       <h2>ورود مدیریت</h2>
       <form id="login-form">
@@ -23,14 +21,6 @@
     </section>
 
     <div id="admin-workspace" hidden>
-      <div class="admin-toolbar-bar admin-panel">
-        <label class="admin-search">جست‌وجو در ویدیوها<input id="admin-search" type="search" placeholder="نام ویدیو را بنویسید…"></label>
-        <span class="bar-actions">
-          <button type="button" id="transcode-all" class="button button--secondary">بهینه‌سازی همه ویدیوها</button>
-          <button type="button" id="add-video" class="button button--primary">افزودن ویدیو</button>
-        </span>
-      </div>
-
           <div class="workspace-grid">
       <div class="workspace-side">
         <section class="admin-panel" id="profile-panel">
@@ -56,15 +46,6 @@
       </section>
 
       
-
-      <section class="admin-panel" id="pool-panel">
-        <div class="pool-head">
-          <div><h2>همه ویدیوها</h2><p id="inventory-status">در حال دریافت فهرست ویدیوها…</p></div>
-          <p class="pool-hint">هر ویدیو همیشه داخل یک بخش نمایش داده می‌شود و ویدیوی جدید خودکار در یک بخش قرار می‌گیرد. برای حذف موقت یک ویدیو از صفحهٔ اصلی از دکمهٔ «مخفی» روی آن استفاده کنید.</p>
-        </div>
-        <div id="pool" class="video-pool dropzone" data-section=""></div>
-        <p id="pool-empty" class="pool-empty" hidden>همهٔ ویدیوها داخل بخش‌ها هستند.</p>
-      </section>
 
       <section class="admin-panel" id="player-panel">
         <h2>تنظیمات نمایش و پخش</h2>

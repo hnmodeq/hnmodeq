@@ -98,7 +98,8 @@ const C = require('../gallery-core.js');
   assert.equal(await admin.locator('.video-chip').count(), 11);
   assert.equal(await admin.locator('#save-btn').isDisabled(), true);
   assert.equal(await admin.locator('#discard-btn').isDisabled(), true);
-  assert.equal(await admin.locator('#transcode-all').count(), 1);
+  assert.equal(await admin.locator('#transcode-all').count(), 0); // bulk toolbar removed from the panel
+  assert.equal(await admin.locator('.admin-heading, #admin-status, .gallery-nav, .admin-toolbar-bar').count(), 0); // extra chrome removed
   // drag & drop: the chip visibly lands in the target section BEFORE any save
   const draggedKey = await admin.locator('.section-block').first().locator('.video-chip').first().getAttribute('data-key');
   const dropSectionId = await admin.locator('.section-block').nth(1).getAttribute('data-section-id');
@@ -155,10 +156,16 @@ const C = require('../gallery-core.js');
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   // mobile (390px here): sidebar is an off-canvas drawer behind the hamburger
   assert.equal(await page.locator('#profile-toggle').isVisible(), true);
+  assert.ok((await page.locator('#profile-toggle').innerText()).includes('مشاهده رزومه')); // text button, not a hamburger
   assert.equal(await page.locator('#profile-sidebar').evaluate(el => { const rect = el.getBoundingClientRect(); return rect.left >= innerWidth - 2; }), true);
   await page.locator('#profile-toggle').click();
   await page.waitForFunction(() => document.querySelector('#profile-sidebar')?.classList.contains('is-open'), null, { timeout: 5000 });
   assert.ok((await page.locator('#profile-sidebar').textContent()).includes('درباره تست رزومه'));
+  assert.equal(await page.locator('#profile-sidebar .profile-close').isVisible(), true); // explicit close button inside the drawer
+  await page.locator('#profile-sidebar .profile-close').click();
+  await page.waitForFunction(() => !document.querySelector('#profile-sidebar')?.classList.contains('is-open'), null, { timeout: 5000 });
+  await page.locator('#profile-toggle').click();
+  await page.waitForFunction(() => document.querySelector('#profile-sidebar')?.classList.contains('is-open'), null, { timeout: 5000 });
   await page.waitForTimeout(600); // let the drawer slide-in finish
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-profile.png') });
   await page.locator('#profile-backdrop').click({ position: { x: 8, y: 8 } });
@@ -171,7 +178,8 @@ const C = require('../gallery-core.js');
   assert.equal(await admin.locator('#cv-preview [data-edit-list="experiences"][data-field="role"]').count(), 5);
   assert.equal(await admin.locator('#theme-panel').isVisible(), true);
   // settings panels sit above the sections management
-  assert.equal(await admin.evaluate(() => { const p = document.querySelector('#profile-panel'), pool = document.querySelector('#pool-panel'); return !!(p && pool && (p.compareDocumentPosition(pool) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
+  assert.equal(await admin.locator('#pool-panel').count(), 0); // pool panel removed: videos always live in sections
+  assert.equal(await admin.evaluate(() => { const p = document.querySelector('#profile-panel'), pl = document.querySelector('#player-panel'); return !!(p && pl && (p.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
   assert.equal(await admin.locator('#cv-preview .profile-name').getAttribute('contenteditable'), 'true');
   // the CV editor column sits on the RIGHT of the workspace (like the homepage CV column);
   // the left side belongs to theme/videos/sections, with no resume form over it
@@ -180,7 +188,7 @@ const C = require('../gallery-core.js');
   // homepage CV sidebar scrollbar reserves its gutter (never overlaps the text)
   assert.ok((await page.locator('#profile-sidebar').evaluate(el => getComputedStyle(el).scrollbarGutter)).includes('stable'));
   // display settings live inside the videos area (after the pool, before the sections)
-  assert.equal(await admin.evaluate(() => { const pool = document.querySelector('#pool-panel'), pl = document.querySelector('#player-panel'); return !!(pool && pl && (pool.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
+  assert.equal(await admin.evaluate(() => { const pl = document.querySelector('#player-panel'), bar = document.querySelector('.sections-bar'); return !!(pl && bar && (pl.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true); // display settings inside the videos area, before sections
   assert.equal(await admin.locator('html').evaluate(el => el.style.getPropertyValue('--admin-cols')), '6'); // chips mirror homepage columns
   assert.equal(await admin.locator('.admin-main').evaluate(el => getComputedStyle(el).maxWidth), 'none'); // panel uses the full width
   assert.ok(await admin.evaluate(() => [...document.querySelectorAll('.video-chip')].every(c => c.scrollWidth <= c.clientWidth + 1))); // no chip control overflow
@@ -192,9 +200,20 @@ const C = require('../gallery-core.js');
   await admin.locator('#cv-preview .profile-full').click();
   await admin.keyboard.press('Control+a');
   await admin.keyboard.type('رزومهٔ کامل من');
+  await admin.locator('#cv-fullurl').fill('/cv-test.pdf'); // button renders only when a link is set
   await admin.locator('#cv-preview .skill-name').first().click();
   await admin.keyboard.press('Control+a');
   await admin.keyboard.type('TestSkillXYZ');
+  // add/remove inside the CV column must reflect instantly (force-render regression)
+  const coursesBefore = await admin.locator('#cv-preview [data-edit-list="courses"][data-field="title"]').count();
+  await admin.locator('#cv-preview [data-add-item="courses"]').click();
+  assert.equal(await admin.locator('#cv-preview [data-edit-list="courses"][data-field="title"]').count(), coursesBefore + 1);
+  await admin.locator(`#cv-preview [data-remove-item="courses"][data-idx="${coursesBefore}"]`).click();
+  assert.equal(await admin.locator('#cv-preview [data-edit-list="courses"][data-field="title"]').count(), coursesBefore);
+  // course meta edit (persistence regression: must survive save + reload)
+  await admin.locator('#cv-preview [data-edit-list="courses"][data-field="meta"]').first().click();
+  await admin.keyboard.press('Control+a');
+  await admin.keyboard.type('متای تست دوره');
   await admin.evaluate(() => { const el = document.querySelector('#theme-accent'); el.value = '#2563eb'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.equal(await admin.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--purple').trim()), '#2563eb'); // admin panel recolors live
   assert.equal(await admin.locator('#save-btn').isDisabled(), false);
@@ -207,6 +226,7 @@ const C = require('../gallery-core.js');
   assert.ok(barFill.includes('37, 99, 235'), barFill); // skill bars follow the chosen accent (#2563eb)
   assert.equal(await page.locator('.profile-name').textContent(), 'نام پریویو'); // edited inline in the admin preview
   assert.ok((await page.locator('.profile-full').textContent()).includes('رزومهٔ کامل من'));
+  assert.ok((await page.locator('.profile-sidebar').innerText()).includes('متای تست دوره')); // course meta edit persisted
   // drag-reorder inside the first section: first chip moves below the second, order persists
   const reorder = await admin.evaluate(() => {
     const zone = document.querySelector('.section-block .section-videos');
@@ -223,6 +243,33 @@ const C = require('../gallery-core.js');
   await admin.waitForFunction(async ({ firstKey, secondKey }) => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const a = v.data?.items?.[firstKey], b = v.data?.items?.[secondKey]; return a && b && typeof a.order === 'number' && typeof b.order === 'number' && a.order > b.order; }, reorder, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.gallery-section .gallery-card').first().getAttribute('aria-label'), `پخش ویدیو: ${reorder.secondTitle}`); // reorder applied (card titles are aria-only now)
+  // hide the education section from the CV column, save: homepage drops it; show again after
+  await admin.locator('#cv-preview [data-toggle-sec="education"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return (v.data?.settings?.profile?.hiddenSections || []).includes('education'); }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.profile-sidebar .profile-sec h3', { hasText: 'تحصیلات' }).count(), 0);
+  await admin.locator('#cv-preview [data-toggle-sec="education"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !(v.data?.settings?.profile?.hiddenSections || []).includes('education'); }, null, { timeout: 15000 });
+  // contacts: hide instagram, add-to-restore it, then append a custom contact
+  await admin.locator('#cv-preview [data-hide-contact="instagram"]').click();
+  assert.equal(await admin.locator('#cv-preview [data-edit="instagram"]').count(), 0);
+  await admin.locator('#cv-preview [data-add-contact]').click();
+  assert.equal(await admin.locator('#cv-preview [data-edit="instagram"]').count(), 1); // add restores the hidden fixed contact first
+  await admin.locator('#cv-preview [data-add-contact]').click();
+  const extraLabel = admin.locator('#cv-preview [data-edit-extra="0"][data-field="label"]');
+  assert.equal(await extraLabel.count(), 1); // otherwise a custom row is appended
+  await extraLabel.click(); await admin.keyboard.press('Control+a'); await admin.keyboard.type('واتساپ');
+  const extraValue = admin.locator('#cv-preview [data-edit-extra="0"][data-field="value"]');
+  await extraValue.click(); await admin.keyboard.press('Control+a'); await admin.keyboard.type('09120000000');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return (v.data?.settings?.profile?.extraContacts || []).some(c => c.value === '09120000000'); }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.ok((await page.locator('.profile-sidebar').innerText()).includes('09120000000')); // custom contact shows on the homepage
+  await admin.locator('#cv-preview [data-remove-extra="0"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !(v.data?.settings?.profile?.extraContacts || []).length; }, null, { timeout: 15000 });
   // browser-tab title is owner-editable from the settings panel
   await admin.locator('#set-title').fill('عنوان تست مرورگر');
   await admin.locator('#save-btn').click();
@@ -262,6 +309,22 @@ const C = require('../gallery-core.js');
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   await page.keyboard.press('Escape');
+  // desktop: sidebar scroll follows page scroll proportionally; back-to-top appears and works
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(700);
+  const syncRatios = await page.evaluate(() => {
+    const aside = document.querySelector('#profile-sidebar');
+    const pageMax = document.documentElement.scrollHeight - innerHeight;
+    const sideMax = aside.scrollHeight - aside.clientHeight;
+    return { page: pageMax > 0 ? scrollY / pageMax : 0, side: sideMax > 0 ? aside.scrollTop / sideMax : 0 };
+  });
+  assert.ok(syncRatios.page > 0.9, `page scrolled to bottom (${syncRatios.page})`);
+  assert.ok(Math.abs(syncRatios.page - syncRatios.side) < 0.05, `sidebar mirrors page scroll progress (${syncRatios.side} vs ${syncRatios.page})`);
+  assert.equal(await page.locator('#to-top.is-visible').count(), 1);
+  await page.locator('#to-top').click();
+  await page.waitForFunction(() => scrollY < 50, null, { timeout: 8000 });
   assert.deepEqual(errors, []);
   await browser.close(); console.log('Browser tests passed: clean gallery home, sections, player, mobile and lean admin.');
 })().catch(error => { console.error(error); process.exit(1); });

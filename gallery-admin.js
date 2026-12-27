@@ -47,6 +47,8 @@
 
   async function saveNow() {
     if (saving || !isDirty) return;
+    const focusedEl = document.activeElement;
+    if (focusedEl && previewEl?.contains(focusedEl) && syncEditable(focusedEl.closest?.('[data-edit], [data-edit-list], [data-edit-extra]') || (focusedEl.id === 'cv-fullurl' ? focusedEl : null))) markDirty();
     saving = true; updateSaveBar();
     const payload = clone(state);
     payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2, profileVersion: 2 };
@@ -138,9 +140,9 @@
     applyAdminTheme();
   }
   function renderProfileSettings() { renderCvPreview(); }
-  function renderCvPreview() {
+  function renderCvPreview(force = false) {
     const preview = document.getElementById('cv-preview');
-    if (!preview || preview.contains(document.activeElement)) return;
+    if (!preview || (!force && preview.contains(document.activeElement))) return;
     const profile = (state.settings && state.settings.profile) || {};
     const cvSize = document.getElementById('profile-cvsize');
     if (cvSize && document.activeElement !== cvSize) cvSize.value = state.settings.cvTextSize || 'md';
@@ -148,11 +150,17 @@
     const ed = attrs => `contenteditable="true" ${attrs}`;
     const delBtn = (key, i) => `<button type="button" class="cv-del" data-remove-item="${key}" data-idx="${i}" title="حذف" aria-label="حذف">×</button>`;
     const addBtn = (key, label) => `<button type="button" class="cv-add-btn" data-add-item="${key}">+ ${label}</button>`;
-    const sec = (title, body) => `<div class="profile-sec"><h3>${title}</h3>${body}</div>`;
+    const hiddenSecs = new Set(Array.isArray(profile.hiddenSections) ? profile.hiddenSections : []);
+    const eyeSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.7"/></svg>';
+    const eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4l16 16M10 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17.2 17.2 0 0 1-2.6 3.2M6.4 8.2A17 17 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.2-.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    const secToggle = key => { const off = hiddenSecs.has(key); return `<button type="button" class="sec-toggle${off ? ' is-off' : ''}" data-toggle-sec="${key}" title="${off ? 'نمایش این بخش در سایت' : 'مخفی کردن این بخش از سایت'}" aria-label="${off ? 'نمایش این بخش در سایت' : 'مخفی کردن این بخش از سایت'}">${off ? eyeOffSvg : eyeSvg}</button>`; };
+    const sec = (key, title, body) => `<div class="profile-sec${hiddenSecs.has(key) ? ' is-sec-hidden' : ''}"><h3>${title}${secToggle(key)}</h3>${body}</div>`;
     const avatar = C.safe(state.settings.brandImage);
     const avatarHtml = `<div class="cv-avatar-wrap" title="برای تغییر عکس کلیک کنید">${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : '<span class="cv-avatar-ph">افزودن عکس پروفایل</span>'}<span class="cv-avatar-hint">تغییر عکس</span>${avatar ? '<button type="button" class="cv-remove-avatar" data-cv-remove-avatar title="حذف عکس" aria-label="حذف عکس">×</button>' : ''}</div>`;
     const contactDefs = [['email', 'ایمیل'], ['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت'], ['phone', 'موبایل'], ['location', 'مکان']];
-    const contactsHtml = `<ul class="profile-contacts">${contactDefs.map(([key, label]) => `<li><span>${label}</span><span class="profile-contact-text" dir="auto" ${ed(`data-edit="${key}" data-ph="${label}"`)}>${C.esc(C.safe(profile[key]))}</span></li>`).join('')}</ul>`;
+    const hiddenContacts = new Set(Array.isArray(profile.hiddenContacts) ? profile.hiddenContacts : []);
+    const extraContacts = Array.isArray(profile.extraContacts) ? profile.extraContacts : [];
+    const contactsHtml = `<ul class="profile-contacts">${contactDefs.filter(([key]) => !hiddenContacts.has(key)).map(([key, label]) => `<li><button type="button" class="cv-del" data-hide-contact="${key}" title="حذف از نمایش در سایت" aria-label="حذف">×</button><span>${label}</span><span class="profile-contact-text" dir="auto" ${ed(`data-edit="${key}" data-ph="${label}"`)}>${C.esc(C.safe(profile[key]))}</span></li>`).join('')}${extraContacts.map((extra, i) => `<li><button type="button" class="cv-del" data-remove-extra="${i}" title="حذف" aria-label="حذف">×</button><span dir="auto" ${ed(`data-edit-extra="${i}" data-field="label" data-ph="عنوان"`)}>${C.esc(C.safe(extra && extra.label))}</span><span class="profile-contact-text" dir="auto" ${ed(`data-edit-extra="${i}" data-field="value" data-ph="مقدار"`)}>${C.esc(C.safe(extra && extra.value))}</span></li>`).join('')}</ul>` + `<button type="button" class="cv-add-btn" data-add-contact="1">+ افزودن اطلاعات تماس</button>`;
     const skills = Array.isArray(profile.skills) ? profile.skills : [];
     const skillPct = level => /پیشرفته|حرفه/.test(level) ? 100 : /متوسط/.test(level) ? 65 : /مقدماتی/.test(level) ? 35 : level ? 50 : 0;
     const skillsHtml = skills.map((skill, i) => {
@@ -161,7 +169,7 @@
     }).join('') + addBtn('skills', 'افزودن نرم‌افزار');
     const linesHtml = (key, label, ph) => {
       const items = Array.isArray(profile[key]) ? profile[key] : [];
-      return `<ul class="cv-checks">${items.map((item, i) => `<li ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="text" data-ph="${ph}"`)}>${C.esc(C.safe(item))}</li>${delBtn(key, i)}`).join('')}</ul>` + addBtn(key, label);
+      return `<ul class="cv-checks">${items.map((item, i) => `<li ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="text" data-ph="${ph}"`)}>${C.esc(C.safe(item))}${delBtn(key, i)}</li>`).join('')}</ul>` + addBtn(key, label);
     };
     const languages = Array.isArray(profile.languages) ? profile.languages : [];
     const languagesHtml = `<ul class="cv-lines">${languages.map((lang, i) => `<li><span ${ed(`data-edit-list="languages" data-idx="${i}" data-field="name" data-ph="نام زبان"`)}>${C.esc(C.safe(lang && lang.name))}</span><small ${ed(`data-edit-list="languages" data-idx="${i}" data-field="level" data-ph="سطح"`)}>${C.esc(C.safe(lang && lang.level))}</small>${delBtn('languages', i)}</li>`).join('')}</ul>` + addBtn('languages', 'افزودن زبان');
@@ -178,18 +186,18 @@
     preview.innerHTML = avatarHtml
       + `<h2 class="profile-name" ${ed('data-edit="name" data-ph="نام و نام خانوادگی"')}>${C.esc(C.safe(profile.name))}</h2>`
       + `<p class="profile-job" ${ed('data-edit="jobTitle" data-ph="عنوان شغلی"')}>${C.esc(C.safe(profile.jobTitle))}</p>`
-      + `<p class="profile-about" ${ed('data-edit="about" data-multiline="true" data-ph="درباره من…"')}>${C.esc(C.safe(profile.about))}</p>`
-      + `<div class="profile-skills">${skillsHtml}</div>`
-      + contactsHtml
-      + sec('دستاوردها', linesHtml('achievements', 'افزودن دستاورد', 'دستاورد جدید'))
-      + sec('زبان‌ها', languagesHtml)
-      + sec('سوابق کاری', experiencesHtml)
-      + sec('تحصیلات', rowsHtml('education', 'degree', 'مدرک / رشته', 'افزودن تحصیل'))
-      + sec('دوره‌های آموزشی', rowsHtml('courses', 'title', 'عنوان دوره', 'افزودن دوره آموزشی'))
-      + sec('پروژه‌ها و تجربیات', rowsHtml('projects', 'title', 'عنوان پروژه', 'افزودن پروژه'))
-      + sec('مهارت‌های تکمیلی', linesHtml('softSkills', 'افزودن مهارت', 'مهارت جدید'))
+      + `<div class="cv-block${hiddenSecs.has('about') ? ' is-sec-hidden' : ''}">${secToggle('about')}<p class="profile-about" ${ed('data-edit="about" data-multiline="true" data-ph="درباره من…"')}>${C.esc(C.safe(profile.about))}</p></div>`
+      + `<div class="cv-block${hiddenSecs.has('skills') ? ' is-sec-hidden' : ''}">${secToggle('skills')}<div class="profile-skills">${skillsHtml}</div></div>`
+      + `<div class="cv-block${hiddenSecs.has('contacts') ? ' is-sec-hidden' : ''}">${secToggle('contacts')}${contactsHtml}</div>`
+      + sec('achievements', 'دستاوردها', linesHtml('achievements', 'افزودن دستاورد', 'دستاورد جدید'))
+      + sec('languages', 'زبان‌ها', languagesHtml)
+      + sec('experiences', 'سوابق کاری', experiencesHtml)
+      + sec('education', 'تحصیلات', rowsHtml('education', 'degree', 'مدرک / رشته', 'افزودن تحصیل'))
+      + sec('courses', 'دوره‌های آموزشی', rowsHtml('courses', 'title', 'عنوان دوره', 'افزودن دوره آموزشی'))
+      + sec('projects', 'پروژه‌ها و تجربیات', rowsHtml('projects', 'title', 'عنوان پروژه', 'افزودن پروژه'))
+      + sec('softSkills', 'مهارت‌های تکمیلی', linesHtml('softSkills', 'افزودن مهارت', 'مهارت جدید'))
       + `<a class="profile-full" href="#" ${ed('data-edit="fullResumeText" data-ph="متن دکمه"')}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>`
-      + `<div class="cv-url-row"><span>لینک دکمه:</span><input id="cv-fullurl" dir="ltr" value="${C.esc(C.safe(profile.fullResumeUrl))}" placeholder="/home"></div>`;
+      + `<div class="cv-url-row"><span>لینک دکمه:</span><input id="cv-fullurl" dir="ltr" value="${C.esc(C.safe(profile.fullResumeUrl))}" placeholder="https://…"></div>`;
   }
   function renderPlayerSettings() {
     const settings = state.settings || {};
@@ -208,9 +216,9 @@
     const secs = sections();
     const poolItems = list.filter(item => !secs.some(section => section.id === item.sectionId));
     const pool = $('#pool');
-    pool.replaceChildren(...poolItems.map(chip));
-    $('#pool-empty').hidden = poolItems.length > 0;
-    $('#inventory-status').textContent = `${fa(inventory.filter(C.isVideo).length)} ویدیو در فضای ذخیره‌سازی${demo ? ' · پیش‌نمایش محلی' : ''}`;
+    if (pool) pool.replaceChildren(...poolItems.map(chip));
+    const poolEmpty = $('#pool-empty'); if (poolEmpty) poolEmpty.hidden = poolItems.length > 0;
+    const invStatus = $('#inventory-status'); if (invStatus) invStatus.textContent = `${fa(inventory.filter(C.isVideo).length)} ویدیو در فضای ذخیره‌سازی${demo ? ' · پیش‌نمایش محلی' : ''}`;
     const wrap = $('#sections');
     wrap.replaceChildren();
     secs.forEach((section, index) => wrap.append(sectionBlock(section, index, list.filter(item => item.sectionId === section.id))));
@@ -227,7 +235,7 @@
       if (countEl) countEl.textContent = `${fa(count)} ویدیو`;
       if (zone && !count && !zone.querySelector('.zone-hint')) zone.innerHTML = '<p class="zone-hint">ویدیوها را اینجا بکشید…</p>';
     });
-    $('#pool-empty').hidden = document.querySelectorAll('#pool .video-chip').length > 0;
+    const poolEmptyEl = $('#pool-empty'); if (poolEmptyEl) poolEmptyEl.hidden = document.querySelectorAll('#pool .video-chip').length > 0;
   }
   // Persist section assignment + manual sequence from the live DOM
   // order of every dropzone (filled by drag&drop reordering).
@@ -346,14 +354,14 @@
   async function transcodeAll() {
     const targets = items.filter(item => item.blob && !item.demo && !item.removed);
     if (!targets.length) return toast('ویدیویی برای بهینه‌سازی پیدا نشد.');
-    const btn = $('#transcode-all'); btn.disabled = true;
+    const btn = $('#transcode-all'); if (btn) btn.disabled = true;
     const statusEl = $('#inventory-status'); let done = 0, skipped = 0, failedCount = 0;
     for (let i = 0; i < targets.length; i++) {
-      statusEl.textContent = `در حال بهینه‌سازی ${fa(i + 1)} از ${fa(targets.length)}…`;
+      if (statusEl) statusEl.textContent = `در حال بهینه‌سازی ${fa(i + 1)} از ${fa(targets.length)}…`;
       try { const result = await D.transcodeBlob(targets[i].key); if (result.skipped) skipped++; else done++; }
       catch { failedCount++; }
     }
-    btn.disabled = false; render();
+    if (btn) btn.disabled = false; render();
     toast(`بهینه‌سازی تمام شد: ${fa(done)} تبدیل، ${fa(skipped)} از قبل سازگار${failedCount ? `، ${fa(failedCount)} ناموفق` : ''}.`);
   }
 
@@ -393,11 +401,11 @@
 
   async function load() {
     if (!D.isOwner()) return;
-    $('#login-panel').hidden = true; workspace.hidden = false; $('#logout').hidden = false; $('#admin-status').hidden = false;
+    $('#login-panel').hidden = true; workspace.hidden = false;
     const [saved, result] = await Promise.allSettled([D.loadState(), D.inventory()]);
     serverState = saved.status === 'fulfilled' ? saved.value : C.normalizeState();
     if (result.status === 'fulfilled') { inventory = result.value.videos; demo = !!result.value.demo; }
-    else $('#inventory-status').textContent = 'فهرست ویدیوها در دسترس نیست؛ دوباره وارد شوید.';
+    else { const invStatusEl = $('#inventory-status'); if (invStatusEl) invStatusEl.textContent = 'فهرست ویدیوها در دسترس نیست؛ دوباره وارد شوید.'; }
     state = clone(serverState);
     applySeedToDraft();
     savedJson = JSON.stringify(state);
@@ -411,39 +419,71 @@
     catch (error) { setError($('#login-error'), error); }
     finally { button.disabled = false; }
   });
-  $('#logout').addEventListener('click', () => { D.logout(); $('#login-panel').hidden = false; workspace.hidden = true; $('#logout').hidden = true; $('#admin-status').hidden = true; $('#login-password').value = ''; loaded = false; });
-  $('#admin-search').addEventListener('input', event => { query = event.target.value.trim(); render(); });
   $('#add-section').addEventListener('click', addSection);
-  $('#add-video').addEventListener('click', () => openUpload());
-  $('#transcode-all').addEventListener('click', transcodeAll);
   $('#save-btn').addEventListener('click', saveNow);
   $('#discard-btn').addEventListener('click', discardChanges);
   const previewEl = document.getElementById('cv-preview');
   previewEl?.addEventListener('click', event => {
+    const tog = event.target.closest('[data-toggle-sec]');
+    if (tog) {
+      const list = profileArr('hiddenSections'), at = list.indexOf(tog.dataset.toggleSec);
+      if (at >= 0) list.splice(at, 1); else list.push(tog.dataset.toggleSec);
+      renderCvPreview(true); markDirty();
+      return;
+    }
+    const hideC = event.target.closest('[data-hide-contact]');
+    if (hideC) {
+      const list = profileArr('hiddenContacts');
+      if (!list.includes(hideC.dataset.hideContact)) list.push(hideC.dataset.hideContact);
+      renderCvPreview(true); markDirty();
+      return;
+    }
+    const remEx = event.target.closest('[data-remove-extra]');
+    if (remEx) {
+      profileArr('extraContacts').splice(Number(remEx.dataset.removeExtra), 1);
+      renderCvPreview(true); markDirty();
+      return;
+    }
+    const addC = event.target.closest('[data-add-contact]');
+    if (addC) {
+      const hiddenList = profileArr('hiddenContacts');
+      const restore = ['email', 'instagram', 'linkedin', 'telegram', 'website', 'phone', 'location'].find(k => hiddenList.includes(k));
+      if (restore) {
+        hiddenList.splice(hiddenList.indexOf(restore), 1);
+        renderCvPreview(true); markDirty();
+        previewEl.querySelector(`[data-edit="${restore}"]`)?.focus();
+      } else {
+        const extras = profileArr('extraContacts');
+        extras.push({ label: '', value: '' });
+        renderCvPreview(true); markDirty();
+        previewEl.querySelector(`[data-edit-extra="${extras.length - 1}"][data-field="label"]`)?.focus();
+      }
+      return;
+    }
     if (event.target.closest('[data-cv-remove-avatar]')) {
       event.preventDefault();
       state.settings.brandImage = '';
-      renderCvPreview(); markDirty();
+      renderCvPreview(true); markDirty();
       return;
     }
     const del = event.target.closest('[data-remove-item]');
     if (del) {
       profileArr(del.dataset.removeItem).splice(Number(del.dataset.idx), 1);
-      renderCvPreview(); markDirty();
+      renderCvPreview(true); markDirty();
       return;
     }
     const delBullet = event.target.closest('[data-remove-bullet]');
     if (delBullet) {
       const exp = profileArr('experiences')[Number(delBullet.dataset.idx)];
       if (exp && Array.isArray(exp.bullets)) exp.bullets.splice(Number(delBullet.dataset.bullet), 1);
-      renderCvPreview(); markDirty();
+      renderCvPreview(true); markDirty();
       return;
     }
     const addBullet = event.target.closest('[data-add-bullet]');
     if (addBullet) {
       const idx = Number(addBullet.dataset.idx), exp = profileArr('experiences')[idx];
       if (exp) { if (!Array.isArray(exp.bullets)) exp.bullets = []; exp.bullets.push(''); }
-      renderCvPreview(); markDirty();
+      renderCvPreview(true); markDirty();
       previewEl.querySelector(`[data-edit-list="experiences"][data-idx="${idx}"][data-field="bullets"]`)?.focus();
       return;
     }
@@ -454,7 +494,7 @@
       if (!(key in blanks)) return;
       const blank = blanks[key];
       profileArr(key).push(typeof blank === 'object' ? JSON.parse(JSON.stringify(blank)) : blank);
-      renderCvPreview(); markDirty();
+      renderCvPreview(true); markDirty();
       previewEl.querySelector(`[data-edit-list="${key}"][data-idx="${profileArr(key).length - 1}"]`)?.focus();
       return;
     }
@@ -466,26 +506,40 @@
     const el = event.target.closest('[contenteditable]');
     if (el && !el.hasAttribute('data-multiline')) { event.preventDefault(); el.blur(); }
   });
-  previewEl?.addEventListener('input', event => {
-    if (event.target.id === 'cv-fullurl') {
-      state.settings.profile = { ...(state.settings.profile || {}), fullResumeUrl: event.target.value.trim() };
-      markDirty();
-      return;
+  function syncEditable(el) {
+    if (!el) return false;
+    if (el.id === 'cv-fullurl') {
+      state.settings.profile = { ...(state.settings.profile || {}), fullResumeUrl: el.value.trim() };
+      return true;
     }
-    const el = event.target.closest('[data-edit], [data-edit-list]');
-    if (!el) return;
     const text = el.innerText.replace(/\u00a0/g, ' ').trim();
     if (el.dataset.edit) {
       state.settings.profile = { ...(state.settings.profile || {}), [el.dataset.edit]: text };
-      markDirty();
-      return;
+      return true;
     }
-    const list = profileArr(el.dataset.editList), idx = Number(el.dataset.idx), field = el.dataset.field;
-    if (Number.isNaN(idx) || !(idx in list)) return;
-    if (field === 'text') list[idx] = text;
-    else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = text; }
-    else list[idx][field] = text;
-    markDirty();
+    if (el.dataset.editExtra) {
+      const extras = profileArr('extraContacts'), idx = Number(el.dataset.editExtra);
+      if (!(idx in extras)) return false;
+      extras[idx][el.dataset.field] = text;
+      return true;
+    }
+    if (el.dataset.editList) {
+      const list = profileArr(el.dataset.editList), idx = Number(el.dataset.idx), field = el.dataset.field;
+      if (Number.isNaN(idx) || !(idx in list)) return false;
+      if (field === 'text') list[idx] = text;
+      else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = text; }
+      else list[idx][field] = text;
+      return true;
+    }
+    return false;
+  }
+  previewEl?.addEventListener('input', event => {
+    const el = event.target.id === 'cv-fullurl' ? event.target : event.target.closest('[data-edit], [data-edit-list], [data-edit-extra]');
+    if (el && syncEditable(el)) markDirty();
+  });
+  previewEl?.addEventListener('focusout', event => {
+    const el = event.target.closest?.('[data-edit], [data-edit-list], [data-edit-extra]') || (event.target.id === 'cv-fullurl' ? event.target : null);
+    if (el && syncEditable(el)) markDirty();
   });
   function applyAdminTheme() {
     const theme = { ...(C.DEFAULT_THEME || {}), ...((state.settings || {}).theme || {}) };
@@ -511,7 +565,7 @@
     text?.addEventListener('input', () => { const value = text.value.trim(); if (HEX_COLOR.test(value)) { if (color) color.value = expandHex(value); setTheme(key, value); } });
   }
   $('#theme-reset')?.addEventListener('click', () => { state.settings.theme = { ...(C.DEFAULT_THEME || {}) }; renderThemeSettings(); markDirty(); toast('رنگ‌های پیش‌فرض انتخاب شدند؛ برای اعمال «ذخیره و اعمال» را بزنید.'); });
-  $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(); markDirty(); });
+  $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(true); markDirty(); });
   $('#set-title')?.addEventListener('input', event => { state.settings.siteTitle = event.target.value.trim().slice(0, 120); markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
