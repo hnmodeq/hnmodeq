@@ -73,7 +73,12 @@
   function visibleItems() {
     let list = items.filter(item => !item.removed);
     if (query) list = list.filter(item => C.normalize(item.title).includes(C.normalize(query)));
-    return list.sort((a, b) => (Date.parse(b.uploadedAt || '') || 0) - (Date.parse(a.uploadedAt || '') || 0));
+    return list.sort((a, b) => {
+      const orderOf = item => (typeof item.order === 'number' && Number.isFinite(item.order)) ? item.order : null;
+      const oa = orderOf(a), ob = orderOf(b);
+      if (oa !== null || ob !== null) { if (oa === null) return 1; if (ob === null) return -1; if (oa !== ob) return oa - ob; }
+      return (Date.parse(b.uploadedAt || '') || 0) - (Date.parse(a.uploadedAt || '') || 0);
+    });
   }
 
   function chip(item) {
@@ -89,7 +94,7 @@
     el.addEventListener('mousedown', event => { if (event.target.matches('input, select, button, textarea')) el.draggable = false; });
     el.addEventListener('mouseup', () => { el.draggable = true; });
     el.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', item.key); event.dataTransfer.effectAllowed = 'move'; el.classList.add('is-dragging'); });
-    el.addEventListener('dragend', () => { el.classList.remove('is-dragging'); document.querySelectorAll('.dropzone.drop-hover').forEach(zone => zone.classList.remove('drop-hover')); });
+    el.addEventListener('dragend', () => { el.classList.remove('is-dragging'); document.querySelectorAll('.dropzone.drop-hover').forEach(zone => zone.classList.remove('drop-hover')); persistAllZoneOrders(); updateZoneMeta(); markDirty(); });
     return el;
   }
 
@@ -168,8 +173,9 @@
       if (color && document.activeElement !== color && HEX_COLOR.test(value)) color.value = expandHex(value);
       if (text && document.activeElement !== text) text.value = value;
     }
+    applyAdminTheme();
   }
-  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
+  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website'], ['profile-fulltext', 'fullResumeText'], ['profile-fullurl', 'fullResumeUrl']];
   function renderProfileSettings() {
     const profile = (state.settings && state.settings.profile) || {};
     for (const [id, key] of PROFILE_FIELDS) {
@@ -185,6 +191,63 @@
     const image = state.settings.brandImage || '';
     if (preview) { preview.src = image; preview.hidden = !image; }
     if (removeImg) removeImg.hidden = !image;
+    const cvSize = document.getElementById('profile-cvsize');
+    if (cvSize && document.activeElement !== cvSize) cvSize.value = state.settings.cvTextSize || 'md';
+    renderCvPreview();
+  }
+  function renderCvPreview() {
+    const preview = document.getElementById('cv-preview');
+    if (!preview || preview.contains(document.activeElement)) return;
+    const profile = (state.settings && state.settings.profile) || {};
+    preview.className = 'profile-sidebar cv-preview ' + ({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
+    const profileHref = (kind, value) => {
+      const text = C.safe(value);
+      if (!text) return '';
+      if (/^https?:\/\//i.test(text)) return text;
+      if (kind === 'instagram') return `https://instagram.com/${text.replace(/^@/, '')}`;
+      if (kind === 'linkedin') return `https://www.linkedin.com/in/${text.replace(/^\//, '')}`;
+      if (kind === 'telegram') return `https://t.me/${text.replace(/^@/, '')}`;
+      if (kind === 'website') return `https://${text}`;
+      return '';
+    };
+    const name = C.safe(profile.name), job = C.safe(profile.jobTitle), about = C.safe(profile.about);
+    const contacts = [];
+    const email = C.safe(profile.email);
+    if (email) contacts.push({ key: 'email', label: 'ایمیل', href: `mailto:${email}`, text: email, ltr: true, external: false });
+    for (const [kind, label] of [['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت']]) {
+      const href = profileHref(kind, profile[kind]);
+      if (href) contacts.push({ key: kind, label, href, text: C.safe(profile[kind]), ltr: true, external: true });
+    }
+    const phone = C.safe(profile.phone);
+    if (phone) contacts.push({ key: 'phone', label: 'موبایل', href: `tel:${phone.replace(/[\s-]/g, '')}`, text: phone, ltr: true, external: false });
+    const location = C.safe(profile.location);
+    if (location) contacts.push({ key: 'location', label: 'مکان', href: '', text: location });
+    const skills = (Array.isArray(profile.skills) ? profile.skills : []).filter(skill => skill && C.safe(skill.name));
+    const languages = (Array.isArray(profile.languages) ? profile.languages : []).filter(lang => lang && C.safe(lang.name));
+    const softSkills = (Array.isArray(profile.softSkills) ? profile.softSkills : []).map(C.safe).filter(Boolean);
+    const achievements = (Array.isArray(profile.achievements) ? profile.achievements : []).map(C.safe).filter(Boolean);
+    const experiences = (Array.isArray(profile.experiences) ? profile.experiences : []).filter(exp => exp && (C.safe(exp.role) || C.safe(exp.org)));
+    const education = (Array.isArray(profile.education) ? profile.education : []).filter(edu => edu && (C.safe(edu.degree) || C.safe(edu.org)));
+    const courses = (Array.isArray(profile.courses) ? profile.courses : []).filter(course => course && C.safe(course.title));
+    const projects = (Array.isArray(profile.projects) ? profile.projects : []).filter(project => project && C.safe(project.title));
+    const avatar = C.safe(state.settings.brandImage);
+    const ed = (attrs) => `contenteditable="true" ${attrs}`;
+    const sec = (title, body) => body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
+    const lines = (items, key) => `<ul class="cv-checks">${items.map((item, i) => `<li ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="text"`)}>${C.esc(item)}</li>`).join('')}</ul>`;
+    preview.innerHTML = `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
+      + `<h2 class="profile-name" ${ed('data-edit="name"')}>${C.esc(name)}</h2>`
+      + `${job ? `<p class="profile-job" ${ed('data-edit="jobTitle"')}>${C.esc(job)}</p>` : ''}`
+      + `${about ? `<p class="profile-about" ${ed('data-edit="about" data-multiline="true"')}>${C.esc(about)}</p>` : ''}`
+      + `${skills.length ? `<div class="profile-skills">${skills.map((skill, i) => `<span class="skill-chip"><b dir="ltr" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="name"`)}>${C.esc(skill.name)}</b><small ${ed(`data-edit-list="skills" data-idx="${i}" data-field="level"`)}>${C.esc(skill.level || '')}</small></span>`).join('')}</div>` : ''}`
+      + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''} ${ed(`data-edit="${contact.key}"`)}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text" ${ed(`data-edit="${contact.key}"`)}>${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : ''}`
+      + sec('دستاوردها', achievements.length ? lines(achievements, 'achievements') : '')
+      + sec('زبان‌ها', languages.length ? `<ul class="cv-lines">${languages.map((lang, i) => `<li><span ${ed(`data-edit-list="languages" data-idx="${i}" data-field="name"`)}>${C.esc(lang.name)}</span><small ${ed(`data-edit-list="languages" data-idx="${i}" data-field="level"`)}>${C.esc(lang.level || '')}</small></li>`).join('')}</ul>` : '')
+      + sec('سوابق کاری', experiences.map((exp, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="experiences" data-idx="${i}" data-field="role"`)}>${C.esc(exp.role || '')}</div>${[C.safe(exp.org), C.safe(exp.period)].filter(Boolean).length ? `<div class="cv-item-meta">${C.esc([C.safe(exp.org), C.safe(exp.period)].filter(Boolean).join(' · '))}</div>` : ''}${Array.isArray(exp.bullets) && exp.bullets.map(C.safe).filter(Boolean).length ? `<ul class="cv-bullets">${exp.bullets.map(C.safe).filter(Boolean).map((bullet, j) => `<li ${ed(`data-edit-list="experiences" data-idx="${i}" data-field="bullets" data-bullet="${j}" data-multiline="true"`)}>${C.esc(bullet)}</li>`).join('')}</ul>` : ''}</div>`).join(''))
+      + sec('تحصیلات', education.map((edu, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="education" data-idx="${i}" data-field="degree"`)}>${C.esc(edu.degree || '')}</div>${[C.safe(edu.org), C.safe(edu.period)].filter(Boolean).length ? `<div class="cv-item-meta">${C.esc([C.safe(edu.org), C.safe(edu.period)].filter(Boolean).join(' · '))}</div>` : ''}</div>`).join(''))
+      + sec('دوره‌های آموزشی', courses.map((course, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="courses" data-idx="${i}" data-field="title"`)}>${C.esc(course.title || '')}</div>${C.safe(course.meta) ? `<div class="cv-item-meta">${C.esc(course.meta)}</div>` : ''}</div>`).join(''))
+      + sec('پروژه‌ها و تجربیات', projects.map((project, i) => `<div class="cv-item"><div class="cv-item-title" ${ed(`data-edit-list="projects" data-idx="${i}" data-field="title"`)}>${C.esc(project.title || '')}</div>${C.safe(project.meta) ? `<div class="cv-item-meta">${C.esc(project.meta)}</div>` : ''}</div>`).join(''))
+      + sec('مهارت‌های تکمیلی', softSkills.length ? lines(softSkills, 'softSkills') : '')
+      + (C.safe(profile.fullResumeUrl) ? `<a class="profile-full" href="${C.esc(profile.fullResumeUrl)}" ${ed('data-edit="fullResumeText"')}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>` : '');
   }
   function renderPlayerSettings() {
     const settings = state.settings || {};
@@ -193,6 +256,7 @@
     $('#set-autoplay').checked = !!settings.autoplay;
     $('#set-loop').checked = !!settings.loop;
     $('#set-muted').checked = !!settings.muted;
+    document.documentElement.style.setProperty('--admin-cols', String(settings.columns || 5));
   }
   function render() {
     refreshItems();
@@ -221,6 +285,28 @@
     });
     $('#pool-empty').hidden = document.querySelectorAll('#pool .video-chip').length > 0;
   }
+  // Persist section assignment + manual sequence from the live DOM
+  // order of every dropzone (filled by drag&drop reordering).
+  function persistZoneOrder(zone) {
+    if (!zone) return;
+    const sectionId = zone.dataset.section || null;
+    zone.querySelectorAll('.video-chip').forEach((chipEl, index) => {
+      const key = chipEl.dataset.key;
+      if (!key) return;
+      state.items[key] = { ...(state.items[key] || {}), sectionId, order: (index + 1) * 10 };
+    });
+  }
+  function persistAllZoneOrders() { document.querySelectorAll('.dropzone').forEach(persistZoneOrder); }
+  function chipAfterInZone(zone, x, y, dragging) {
+    for (const chipEl of zone.querySelectorAll('.video-chip')) {
+      if (chipEl === dragging) continue;
+      const rect = chipEl.getBoundingClientRect();
+      if (y > rect.bottom) continue;
+      if (y < rect.top) return chipEl;
+      if (x > rect.left + rect.width / 2) return chipEl;
+    }
+    return null;
+  }
   function moveChipDom(key, sectionId) {
     const chipEl = document.querySelector(`#admin-workspace .video-chip[data-key="${CSS.escape(key)}"]`);
     const zone = sectionId
@@ -242,8 +328,7 @@
     return seeded.items[0]?.sectionId || null;
   }
   function moveToDraft(key, sectionId) {
-    const item = items.find(value => value.key === key);
-    if (!item) return;
+    const chipEl = document.querySelector(`.video-chip[data-key="${CSS.escape(key)}"]`);
     let target = sectionId || null;
     if (!target) {
       // No video may stay section-less: dropping on the pool places
@@ -251,10 +336,20 @@
       target = autoAssignSectionId(key);
       if (target) toast('ویدیو داخل یک بخش قرار گرفت.');
     }
-    if ((state.items[key]?.sectionId || null) === target && !item.hidden) return;
+    const sourceZone = chipEl?.closest('.dropzone') || null;
     state.items[key] = { ...(state.items[key] || {}), sectionId: target, hidden: false };
-    if (moveChipDom(key, target)) updateZoneMeta();
-    else render();
+    const zone = target ? document.querySelector(`.section-videos[data-section="${CSS.escape(target)}"]`) : $('#pool');
+    if (chipEl && zone) {
+      zone.querySelector('.zone-hint')?.remove();
+      zone.append(chipEl);
+      chipEl.classList.remove('is-hidden');
+      chipEl.querySelector('.chip-hidden-badge')?.remove();
+      const select = chipEl.querySelector('.move-select');
+      if (select) select.value = target || '';
+    } else render();
+    if (zone) persistZoneOrder(zone);
+    if (sourceZone && sourceZone !== zone) persistZoneOrder(sourceZone);
+    updateZoneMeta();
     markDirty();
   }
 
@@ -381,11 +476,11 @@
   $('#discard-btn').addEventListener('click', discardChanges);
   for (const [id, key] of PROFILE_FIELDS) {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value }; markDirty(); });
+    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value }; markDirty(); renderCvPreview(); });
   }
   for (const [id, key] of [['profile-softskills', 'softSkills'], ['profile-achievements', 'achievements']]) {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value.split('\n').map(value => value.trim()).filter(Boolean) }; markDirty(); });
+    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value.split('\n').map(value => value.trim()).filter(Boolean) }; markDirty(); renderCvPreview(); });
   }
   for (const [id, cfg] of Object.entries(PROF_EDITORS)) {
     const box = document.getElementById(id);
@@ -397,13 +492,13 @@
       if (!item) return;
       if (field === 'bullets') item.bullets = event.target.value.split('\n').map(value => value.trim()).filter(Boolean);
       else item[field] = event.target.value;
-      markDirty();
+      markDirty(); renderCvPreview();
     });
     box.addEventListener('click', event => {
       const btn = event.target.closest('.prof-remove');
       if (!btn) return;
       profileArr(cfg.key).splice(Number(btn.dataset.idx), 1);
-      renderProfEditor(id); markDirty();
+      renderProfEditor(id); markDirty(); renderCvPreview();
     });
   }
   $('#profile-panel')?.addEventListener('click', event => {
@@ -415,13 +510,54 @@
     const kind = btn.dataset.profAdd, key = keyOfKind[kind];
     if (!key || !blanks[kind]) return;
     profileArr(key).push({ ...blanks[kind] });
-    renderProfEditor(idOfKind[kind]); markDirty();
+    renderProfEditor(idOfKind[kind]); markDirty(); renderCvPreview();
     const box = document.getElementById(idOfKind[kind]);
     box?.querySelectorAll(`[data-idx="${profileArr(key).length - 1}"]`)[0]?.focus();
   });
+  const previewEl = document.getElementById('cv-preview');
+  previewEl?.addEventListener('click', event => { if (event.target.closest('a')) event.preventDefault(); });
+  previewEl?.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    const el = event.target.closest('[contenteditable]');
+    if (el && !el.hasAttribute('data-multiline')) { event.preventDefault(); el.blur(); }
+  });
+  previewEl?.addEventListener('input', event => {
+    const el = event.target.closest('[data-edit], [data-edit-list]');
+    if (!el) return;
+    const text = el.innerText.replace(/\u00a0/g, ' ').trim();
+    if (el.dataset.edit) {
+      const key = el.dataset.edit;
+      state.settings.profile = { ...(state.settings.profile || {}), [key]: text };
+      const idByKey = { name: 'profile-name', jobTitle: 'profile-job', about: 'profile-about', email: 'profile-email', phone: 'profile-phone', location: 'profile-location', instagram: 'profile-instagram', linkedin: 'profile-linkedin', telegram: 'profile-telegram', website: 'profile-website', fullResumeText: 'profile-fulltext' };
+      const input = idByKey[key] ? document.getElementById(idByKey[key]) : null;
+      if (input && document.activeElement !== input) input.value = text;
+    } else {
+      const list = profileArr(el.dataset.editList), idx = Number(el.dataset.idx), field = el.dataset.field;
+      if (Number.isNaN(idx) || !list[idx]) return;
+      if (field === 'text') list[idx] = text;
+      else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = text; }
+      else list[idx][field] = text;
+      const taId = { achievements: 'profile-achievements', softSkills: 'profile-softskills' }[el.dataset.editList];
+      const textarea = taId ? document.getElementById(taId) : null;
+      if (textarea && document.activeElement !== textarea) textarea.value = list.map(C.safe).filter(Boolean).join('\n');
+    }
+    markDirty();
+  });
+  function applyAdminTheme() {
+    const theme = { ...(C.DEFAULT_THEME || {}), ...((state.settings || {}).theme || {}) };
+    const valid = value => HEX_COLOR.test(String(value || ''));
+    const root = document.documentElement.style;
+    if (valid(theme.background)) root.setProperty('--bg', theme.background);
+    if (valid(theme.surface)) root.setProperty('--panel', theme.surface);
+    if (valid(theme.text)) root.setProperty('--text', theme.text);
+    if (valid(theme.accent)) root.setProperty('--purple', theme.accent);
+    if (valid(theme.accent2)) root.setProperty('--pink', theme.accent2);
+    if (valid(theme.accent) && valid(theme.accent2)) root.setProperty('--gradient', `linear-gradient(105deg, ${theme.accent} 0%, ${theme.accent2} 57%, ${theme.accent2} 100%)`);
+  }
   function setTheme(key, value) {
     if (!HEX_COLOR.test(value)) return;
     state.settings.theme = { ...((state.settings || {}).theme || {}), [key]: value.toLowerCase() };
+    applyAdminTheme();
     markDirty();
   }
   for (const [key, id] of THEME_FIELDS) {
@@ -430,6 +566,7 @@
     text?.addEventListener('input', () => { const value = text.value.trim(); if (HEX_COLOR.test(value)) { if (color) color.value = expandHex(value); setTheme(key, value); } });
   }
   $('#theme-reset')?.addEventListener('click', () => { state.settings.theme = { ...(C.DEFAULT_THEME || {}) }; renderThemeSettings(); markDirty(); toast('رنگ‌های پیش‌فرض انتخاب شدند؛ برای اعمال «ذخیره و اعمال» را بزنید.'); });
+  $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(); markDirty(); });
   $('#profile-remove-img')?.addEventListener('click', () => { state.settings.brandImage = ''; renderProfileSettings(); markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
@@ -465,6 +602,7 @@
         loop: $('#set-loop').checked,
         muted: $('#set-muted').checked
       };
+      document.documentElement.style.setProperty('--admin-cols', String(state.settings.columns));
       markDirty();
     }
   });
@@ -492,6 +630,12 @@
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     zone.classList.add('drop-hover');
+    const dragging = document.querySelector('.video-chip.is-dragging');
+    if (!dragging) return;
+    zone.querySelector('.zone-hint')?.remove();
+    const after = chipAfterInZone(zone, event.clientX, event.clientY, dragging);
+    if (after) { if (dragging.nextElementSibling !== after) zone.insertBefore(dragging, after); }
+    else if (zone.lastElementChild !== dragging) zone.append(dragging);
   });
   workspace.addEventListener('dragleave', event => {
     const zone = event.target.closest('.dropzone');
@@ -503,7 +647,17 @@
     event.preventDefault();
     zone.classList.remove('drop-hover');
     const key = event.dataTransfer?.getData('text/plain');
-    if (key) moveToDraft(key, zone.dataset.section || null);
+    if (!key) return;
+    const chipEl = document.querySelector(`.video-chip[data-key="${CSS.escape(key)}"]`);
+    const targetZone = (chipEl && chipEl.closest('.dropzone')) || zone;
+    if (!targetZone.dataset.section) { moveToDraft(key, null); return; }
+    if (chipEl && chipEl.parentElement !== targetZone) targetZone.append(chipEl);
+    state.items[key] = { ...(state.items[key] || {}), sectionId: targetZone.dataset.section, hidden: false };
+    chipEl?.classList.remove('is-hidden');
+    chipEl?.querySelector('.chip-hidden-badge')?.remove();
+    persistAllZoneOrders();
+    updateZoneMeta();
+    markDirty();
   });
   $('#dialog-close').addEventListener('click', close);
   dialog.addEventListener('click', event => { if (event.target === dialog || event.target.closest('[data-cancel]')) close(); });

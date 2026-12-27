@@ -22,7 +22,7 @@
     jobTitle: 'تدوین ویدیو، موشن گرافیک و تصویربرداری',
     about: 'متخصص تولید محتوای ویدیویی و خلاقانه با تجربه در تدوین، موشن گرافیک، تصویربرداری، نورپردازی، طراحی صحنه و صدا، اصلاح و درجه‌بندی رنگ و کارگردانی؛ از ایده تا خلق اثر بصری. شناخت عمیق پلتفرم‌های اجتماعی و ارتباط مؤثر با مخاطب. مشارکت در تولید بیش از ۱۶۵ ویدیوی بلند یوتیوب و ۹۶۶ محتوای اینستاگرامی و رشد صفحه اینستاگرام از ۱۶ هزار به ۱۳۷ هزار دنبال‌کننده.',
     location: 'کرج، گوهردشت', email: 'hnmodeq@gmail.com', phone: '09365858089',
-    instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir',
+    instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir', fullResumeText: 'مشاهده رزومه کامل', fullResumeUrl: '/home',
     skills: [
       { name: 'DaVinci Resolve', level: 'پیشرفته' }, { name: 'Adobe After Effects', level: 'پیشرفته' },
       { name: 'Adobe Premiere', level: 'پیشرفته' }, { name: 'Adobe Photoshop', level: 'متوسط' },
@@ -89,7 +89,7 @@
   // Owner-editable site colors (admin «رنگ‌بندی سایت» panel).
   const DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' };
   const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
+  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -145,7 +145,7 @@
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
       items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
-      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md' }
     };
   }
 
@@ -194,7 +194,13 @@
         return { ...item, sectionId: secs[hashKey(item.key) % secs.length].id };
       });
     }
-    return { sections: secs, items: list };
+    const orderOf = item => (typeof item.order === 'number' && Number.isFinite(item.order)) ? item.order : null;
+    const ordered = list.map((item, index) => ({ item, index })).sort((a, b) => {
+      const oa = orderOf(a.item), ob = orderOf(b.item);
+      if (oa !== null || ob !== null) { if (oa === null) return 1; if (ob === null) return -1; if (oa !== ob) return oa - ob; }
+      return a.index - b.index;
+    }).map(entry => entry.item);
+    return { sections: secs, items: ordered };
   }
 
   function isVideo(blob) {
