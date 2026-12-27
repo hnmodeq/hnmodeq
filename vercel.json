@@ -42,7 +42,7 @@
   "rewrites": [
     {
       "source": "/admin",
-      "destination": "/gallery-admin.html"
+      "destination": "/gallery-admin"
     }
   ]
 }
