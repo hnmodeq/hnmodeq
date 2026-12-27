@@ -121,6 +121,11 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /renderThemeSettings/);
   assert.match(adminJs, /profileVersion: 2/);
   assert.match(js, /applyTheme/);
+  assert.match(css, /--purple:#ffcf40/); // production theme baked in: no purple flash before JS loads
+  assert.match(home, /hnmodeq-theme/); // pre-paint theme restore from the localStorage cache
+  assert.match(home, /disablepictureinpicture/); // no PiP pop-out icon in the player
+  assert.equal(js.includes('card-caption'), false); // no video names on cards
+  assert.equal(css.includes('color-mix(in srgb,var(--purple) 35%'), false); // no accent frame around the player
   assert.match(adminJs, /saveNow/);
   assert.match(adminJs, /discardChanges/);
   assert.match(adminJs, /moveChipDom/);

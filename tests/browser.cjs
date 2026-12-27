@@ -25,7 +25,9 @@ const C = require('../gallery-core.js');
   // clean page: no hero/toolbar/meta/end chrome, no nav, no card overlays or in-card preview videos
   assert.equal(await page.locator('.gallery-hero, .gallery-toolbar, .gallery-meta, #gallery-end, .gallery-nav, #gallery-title').count(), 0);
   assert.equal(await page.locator('.card-preview, .card-duration, .card-badge').count(), 0);
-  assert.equal(await page.locator('.card-caption small, .card-caption > svg').count(), 0);
+  assert.equal(await page.locator('.card-caption, .card-shade').count(), 0); // no video names or overlays on cards
+  assert.equal(await page.locator('.card-hover-video').first().evaluate(v => v.hasAttribute('disablepictureinpicture')), true); // no PiP pop-out icon on cards
+  assert.ok(JSON.parse(await page.evaluate(() => localStorage.getItem('hnmodeq-theme') || 'null'))?.accent); // theme cached for flash-free reloads
   assert.ok(await page.locator('.gallery-card img').count() > 0);
   const portrait = async locator => locator.evaluateAll(elements => elements.map(el => { const rect = el.getBoundingClientRect(); return { width: rect.width, height: rect.height, ratio: rect.width / rect.height }; }));
   const assertPortrait = boxes => { assert.ok(boxes.length); for (const box of boxes) { assert.ok(box.width > 0 && box.height > 0); assert.ok(Math.abs(box.ratio - 9 / 16) < .015, `Expected 9:16, got ${box.width}x${box.height}`); } };
@@ -53,6 +55,8 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#video-dialog aside, #video-dialog .video-nav, #video-dialog #share-video').count(), 0);
   assert.equal(await page.locator('#video-dialog video').count(), 1);
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.controls && video.playsInline), true);
+  assert.equal(await page.locator('#gallery-video').evaluate(video => video.hasAttribute('disablepictureinpicture')), true); // no PiP pop-out icon in the player
+  assert.equal(await page.locator('#video-dialog').evaluate(el => getComputedStyle(el).borderTopWidth), '0px'); // no accent frame around the player
   assertPortrait(await portrait(page.locator('#video-dialog')));
   assertPortrait(await portrait(page.locator('#gallery-video')));
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
@@ -215,7 +219,7 @@ const C = require('../gallery-core.js');
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async ({ firstKey, secondKey }) => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const a = v.data?.items?.[firstKey], b = v.data?.items?.[secondKey]; return a && b && typeof a.order === 'number' && typeof b.order === 'number' && a.order > b.order; }, reorder, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
-  assert.equal(await page.locator('.gallery-section .gallery-card strong').first().textContent(), reorder.secondTitle);
+  assert.equal(await page.locator('.gallery-section .gallery-card').first().getAttribute('aria-label'), `پخش ویدیو: ${reorder.secondTitle}`); // reorder applied (card titles are aria-only now)
   // browser-tab title is owner-editable from the settings panel
   await admin.locator('#set-title').fill('عنوان تست مرورگر');
   await admin.locator('#save-btn').click();

@@ -25,7 +25,7 @@
     el.dataset.key = item.key; el.dataset.ratio = C.aspectFor(item);
     el.setAttribute('aria-label', `پخش ویدیو: ${item.title}`);
     const poster = C.posterFor(item);
-    el.innerHTML = `<div class="card-fallback" aria-hidden="true"></div>${poster ? `<img src="${C.esc(poster)}" alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async"${index < 5 && item.poster ? ' fetchpriority="high"' : ''}>` : ''}<video class="card-hover-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><div class="card-shade"></div><span class="card-caption"><strong>${C.esc(item.title)}</strong></span>`;
+    el.innerHTML = `<div class="card-fallback" aria-hidden="true"></div>${poster ? `<img src="${C.esc(poster)}" alt="" loading="${index < 5 ? 'eager' : 'lazy'}" decoding="async"${index < 5 && item.poster ? ' fetchpriority="high"' : ''}>` : ''}<video class="card-hover-video" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>`;
     const hoverVideo = el.querySelector('.card-hover-video');
     if (hoverVideo && canHover) {
       // Preview starts from the middle of the video (~10s in, capped
@@ -88,6 +88,7 @@
     if (valid(theme.accent)) root.setProperty('--purple', theme.accent);
     if (valid(theme.accent2)) root.setProperty('--pink', theme.accent2);
     if (valid(theme.accent) && valid(theme.accent2)) root.setProperty('--gradient', `linear-gradient(105deg, ${theme.accent} 0%, ${theme.accent2} 57%, ${theme.accent2} 100%)`);
+    try { localStorage.setItem('hnmodeq-theme', JSON.stringify({ accent: theme.accent, accent2: theme.accent2, background: theme.background, surface: theme.surface, text: theme.text })); } catch { /* private mode */ }
   }
 
   function renderProfile() {

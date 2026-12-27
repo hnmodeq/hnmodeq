@@ -497,6 +497,7 @@
     if (valid(theme.accent)) root.setProperty('--purple', theme.accent);
     if (valid(theme.accent2)) root.setProperty('--pink', theme.accent2);
     if (valid(theme.accent) && valid(theme.accent2)) root.setProperty('--gradient', `linear-gradient(105deg, ${theme.accent} 0%, ${theme.accent2} 57%, ${theme.accent2} 100%)`);
+    try { localStorage.setItem('hnmodeq-theme', JSON.stringify({ accent: theme.accent, accent2: theme.accent2, background: theme.background, surface: theme.surface, text: theme.text })); } catch { /* private mode */ }
   }
   function setTheme(key, value) {
     if (!HEX_COLOR.test(value)) return;
