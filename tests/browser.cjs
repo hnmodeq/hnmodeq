@@ -182,6 +182,9 @@ const C = require('../gallery-core.js');
   // display settings live inside the videos area (after the pool, before the sections)
   assert.equal(await admin.evaluate(() => { const pool = document.querySelector('#pool-panel'), pl = document.querySelector('#player-panel'); return !!(pool && pl && (pool.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
   assert.equal(await admin.locator('html').evaluate(el => el.style.getPropertyValue('--admin-cols')), '6'); // chips mirror homepage columns
+  assert.equal(await admin.locator('.admin-main').evaluate(el => getComputedStyle(el).maxWidth), 'none'); // panel uses the full width
+  assert.ok(await admin.evaluate(() => [...document.querySelectorAll('.video-chip')].every(c => c.scrollWidth <= c.clientWidth + 1))); // no chip control overflow
+  assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); // no page-level horizontal overflow
   // inline-edit directly inside the CV column: name, full-resume button text, first skill
   await admin.locator('#cv-preview .profile-name').click();
   await admin.keyboard.press('Control+a');
