@@ -106,18 +106,18 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /data-sec-upload/);
   assert.equal(adminHtml.includes('id="brand-panel"'), false);
   assert.match(adminHtml, /id="profile-file"/);
-  assert.match(adminHtml, /id="profile-location"/);
-  assert.match(adminHtml, /id="prof-skills"/);
+  assert.equal(adminHtml.includes('id="prof-skills"'), false); // no separate CV form: editing lives in the CV column
+  assert.equal(adminHtml.includes('id="profile-about"'), false);
   assert.match(adminHtml, /id="cv-preview"/);
-  assert.match(adminHtml, /id="profile-fulltext"/);
+  assert.match(adminHtml, /workspace-grid/);
   assert.match(adminHtml, /id="profile-cvsize"/);
   assert.ok(adminHtml.indexOf('id="profile-panel"') < adminHtml.indexOf('id="pool-panel"')); // settings above sections
   assert.match(adminJs, /renderCvPreview/);
   assert.match(adminJs, /persistZoneOrder/);
   assert.match(adminJs, /applyAdminTheme/);
-  assert.match(adminHtml, /id="prof-experiences"/);
   assert.match(adminHtml, /id="theme-accent"/);
-  assert.match(adminJs, /data-prof-add/);
+  assert.match(adminJs, /data-add-item/);
+  assert.match(adminJs, /data-remove-item/);
   assert.match(adminJs, /renderThemeSettings/);
   assert.match(adminJs, /profileVersion: 2/);
   assert.match(js, /applyTheme/);
