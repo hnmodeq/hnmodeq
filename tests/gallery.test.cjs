@@ -111,7 +111,9 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminHtml, /id="cv-preview"/);
   assert.match(adminHtml, /workspace-grid/);
   assert.match(adminHtml, /id="profile-cvsize"/);
-  assert.ok(adminHtml.indexOf('id="profile-panel"') < adminHtml.indexOf('id="pool-panel"')); // settings above sections
+  assert.ok(adminHtml.indexOf('id="profile-panel"') < adminHtml.indexOf('id="player-panel"')); // settings above sections
+  assert.ok(adminHtml.indexOf('id="player-panel"') < adminHtml.indexOf('class="sections-bar"')); // display settings sit inside the videos area
+  for (const gone of ['id="pool-panel"', 'id="admin-search"', 'id="transcode-all"', 'id="add-video"', 'id="admin-status"', 'id="logout"', 'admin-heading', 'gallery-nav']) assert.equal(adminHtml.includes(gone), false, `admin must not contain ${gone}`);
   assert.match(adminJs, /renderCvPreview/);
   assert.match(adminJs, /persistZoneOrder/);
   assert.match(adminJs, /applyAdminTheme/);
@@ -125,6 +127,11 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /renderThemeSettings/);
   assert.match(adminJs, /profileVersion: 2/);
   assert.match(js, /applyTheme/);
+  assert.match(home, /مشاهده رزومه/); // mobile CV toggle is a text button, not a hamburger
+  assert.match(home, /id="to-top"/); // desktop back-to-top button
+  assert.match(js, /profile-close/); // mobile sidebar close button
+  assert.match(js, /syncScrollFx/); // proportional sidebar scroll sync
+  assert.match(js, /hiddenSections/); // section visibility respected on the homepage
   assert.match(css, /--purple:#ffcf40/); // production theme baked in: no purple flash before JS loads
   assert.match(home, /hnmodeq-theme/); // pre-paint theme restore from the localStorage cache
   assert.match(home, /disablepictureinpicture/); // no PiP pop-out icon in the player
@@ -213,7 +220,12 @@ test('profile defaults merge under saved profile values', () => {
   assert.ok(fresh.settings.profile.courses.length >= 5);
   assert.equal(fresh.settings.profile.languages[0].name, 'انگلیسی');
   assert.equal(fresh.settings.theme.accent, '#a54cff');
-  assert.equal(fresh.settings.profile.fullResumeUrl, '/home');
+  assert.equal(fresh.settings.profile.fullResumeUrl, '');
+  const legacyProfile = C.normalizeState({ settings: { profileVersion: 2, profile: { fullResumeUrl: '/home', hiddenSections: ['education', 'bogus', 'education'], hiddenContacts: ['email', 'nope'], extraContacts: [{ label: ' واتساپ ', value: ' 0912 ' }, { label: '', value: '' }] } } }).settings.profile;
+  assert.equal(legacyProfile.fullResumeUrl, ''); // retired legacy preset: owner sets the button link
+  assert.deepEqual(legacyProfile.hiddenSections, ['education']);
+  assert.deepEqual(legacyProfile.hiddenContacts, ['email']);
+  assert.deepEqual(legacyProfile.extraContacts, [{ label: 'واتساپ', value: '0912' }]);
   assert.equal(fresh.settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'huge' } }).settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'lg' } }).settings.cvTextSize, 'lg');

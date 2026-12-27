@@ -152,3 +152,14 @@
 #cv-preview [contenteditable]:focus{background:#ffffff14;box-shadow:0 0 0 1px var(--purple)}
 #cv-preview .profile-full{cursor:text}
 #cv-preview [contenteditable][data-ph]:empty:before{content:attr(data-ph);color:var(--soft)}
+
+#cv-preview .cv-item{padding-inline-end:24px}
+#cv-preview li{padding-inline-end:24px}
+.cv-block{position:relative;padding-inline-end:26px}
+#cv-preview .profile-sec h3{display:flex;align-items:center;gap:8px}
+#cv-preview .is-sec-hidden{opacity:.42}
+.sec-toggle{margin-inline-start:auto;width:26px;height:26px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);cursor:pointer;border-radius:7px;opacity:.6;flex:none;padding:0}
+.sec-toggle:hover{opacity:1;color:var(--pink)}
+.sec-toggle svg{width:18px;height:18px}
+.sec-toggle.is-off{color:#ff8fa3;opacity:.95}
+.cv-block .sec-toggle{position:absolute;top:0;inset-inline-end:0}

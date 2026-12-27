@@ -22,7 +22,7 @@
     jobTitle: 'تدوین ویدیو، موشن گرافیک و تصویربرداری',
     about: 'متخصص تولید محتوای ویدیویی و خلاقانه با تجربه در تدوین، موشن گرافیک، تصویربرداری، نورپردازی، طراحی صحنه و صدا، اصلاح و درجه‌بندی رنگ و کارگردانی؛ از ایده تا خلق اثر بصری. شناخت عمیق پلتفرم‌های اجتماعی و ارتباط مؤثر با مخاطب. مشارکت در تولید بیش از ۱۶۵ ویدیوی بلند یوتیوب و ۹۶۶ محتوای اینستاگرامی و رشد صفحه اینستاگرام از ۱۶ هزار به ۱۳۷ هزار دنبال‌کننده.',
     location: 'کرج، گوهردشت', email: 'hnmodeq@gmail.com', phone: '09365858089',
-    instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir', fullResumeText: 'مشاهده رزومه کامل', fullResumeUrl: '/home',
+    instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir', fullResumeText: 'مشاهده رزومه کامل', fullResumeUrl: '', hiddenSections: [], hiddenContacts: [], extraContacts: [],
     skills: [
       { name: 'DaVinci Resolve', level: 'پیشرفته' }, { name: 'Adobe After Effects', level: 'پیشرفته' },
       { name: 'Adobe Premiere', level: 'پیشرفته' }, { name: 'Adobe Photoshop', level: 'متوسط' },
@@ -130,6 +130,14 @@
     mergedProfile.skills = mergedProfile.skills.map(skill => typeof skill === 'string'
       ? { name: skill.trim(), level: '' }
       : { name: String((skill && skill.name) || '').trim(), level: String((skill && skill.level) || '').trim() }).filter(skill => skill.name);
+    if (mergedProfile.fullResumeUrl === '/home') mergedProfile.fullResumeUrl = ''; // retired legacy preset: the owner sets the button link
+    const KNOWN_SECTIONS = ['about', 'skills', 'contacts', 'achievements', 'languages', 'experiences', 'education', 'courses', 'projects', 'softSkills'];
+    mergedProfile.hiddenSections = [...new Set((Array.isArray(mergedProfile.hiddenSections) ? mergedProfile.hiddenSections : []).filter(key => KNOWN_SECTIONS.includes(key)))];
+    const KNOWN_CONTACTS = ['email', 'instagram', 'linkedin', 'telegram', 'website', 'phone', 'location'];
+    mergedProfile.hiddenContacts = [...new Set((Array.isArray(mergedProfile.hiddenContacts) ? mergedProfile.hiddenContacts : []).filter(key => KNOWN_CONTACTS.includes(key)))];
+    mergedProfile.extraContacts = (Array.isArray(mergedProfile.extraContacts) ? mergedProfile.extraContacts : [])
+      .map(entry => ({ label: safe(entry && entry.label).slice(0, 40), value: safe(entry && entry.value).slice(0, 200) }))
+      .filter(entry => entry.label || entry.value).slice(0, 20);
     if (profileVersion < 2) {
       if (!mergedProfile.skills.length) mergedProfile.skills = JSON.parse(JSON.stringify(DEFAULT_PROFILE.skills));
       for (const key of ['languages', 'softSkills', 'achievements', 'experiences', 'education', 'courses', 'projects']) {

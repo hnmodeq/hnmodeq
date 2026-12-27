@@ -14,6 +14,7 @@
   const CACHE_KEY = 'hnmodeq-gallery-state-v1';
   let revision = 0; // Blob-state revision last known (0 = not created yet)
   let stateCache = null;
+  let lastKnownJson = null; // normalized JSON of the last snapshot known to match the server (null = never loaded from server this session)
   const core = () => root.GalleryCore;
 
   function session() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; } }
@@ -52,7 +53,7 @@
   async function loadState() {
     try {
       const value = await apiRequest('/api/gallery?state=1', { cache: 'no-store', timeout: 12000 });
-      if (value && value.data) { revision = Number(value.revision) || 0; const normalized = core().normalizeState(value.data); cacheLocal(normalized); return normalized; }
+      if (value && value.data) { revision = Number(value.revision) || 0; const normalized = core().normalizeState(value.data); cacheLocal(normalized); lastKnownJson = JSON.stringify(normalized); return normalized; }
     } catch { /* fall through to the legacy migration source */ }
     try {
       const response = await fetch(`${SUPABASE_URL}/rest/v1/gallery_data?id=eq.1&select=data,revision`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
@@ -77,20 +78,33 @@
       revision = Number(value.revision) || revision + 1;
       const normalized = core().normalizeState(value.data || data);
       cacheLocal(normalized);
+      lastKnownJson = JSON.stringify(normalized);
       return normalized;
     };
     try {
       return finish(await post(revision));
     } catch (error) {
       if (error.status !== 409) throw error;
-      // The known revision is stale (saved from another window, or the
-      // initial load fell back before Blob state existed). Refresh the
-      // revision and retry once with the same payload instead of
-      // failing the owner's edit; only a second conflict surfaces.
+      // Stale revision. Retry only when the server snapshot is still
+      // exactly the one this session loaded/last saved (lastKnownJson):
+      // the revision drifted without a real divergence (e.g. the first
+      // load fell back before Blob state existed). If it differs,
+      // someone saved in between — blindly retrying would silently
+      // revert their edits, so surface a conflict and keep the draft.
       try {
         const latest = await apiRequest('/api/gallery?state=1', { cache: 'no-store', timeout: 12000 });
-        if (latest && latest.data) revision = Number(latest.revision) || revision;
-      } catch { /* keep the old revision; the retry below decides */ }
+        if (latest && latest.data) {
+          revision = Number(latest.revision) || revision;
+          if (lastKnownJson && JSON.stringify(core().normalizeState(latest.data)) !== lastKnownJson) {
+            const conflict = new Error('تغییرات در پنجره یا دستگاه دیگری ذخیره شده است. صفحه را تازه کنید تا آخرین نسخه را ببینید؛ ویرایش فعلی شما در همین صفحه باقی می‌ماند.');
+            conflict.status = 409;
+            throw conflict;
+          }
+        }
+      } catch (error) {
+        if (error.status === 409) throw error;
+        /* keep the old revision; the retry below decides */
+      }
       try {
         return finish(await post(revision));
       } catch (retryError) {

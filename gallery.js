@@ -95,18 +95,27 @@
     const aside = $('#profile-sidebar');
     if (!aside) return;
     const profile = (state.settings && state.settings.profile) || {};
+    const hidden = new Set(Array.isArray(profile.hiddenSections) ? profile.hiddenSections : []);
     const name = C.safe(profile.name), job = C.safe(profile.jobTitle), about = C.safe(profile.about);
     const contacts = [];
+    const hiddenContacts = new Set(Array.isArray(profile.hiddenContacts) ? profile.hiddenContacts : []);
     const email = C.safe(profile.email);
-    if (email) contacts.push({ label: 'ایمیل', href: `mailto:${email}`, text: email, ltr: true, external: false });
+    if (email && !hiddenContacts.has('email')) contacts.push({ label: 'ایمیل', href: `mailto:${email}`, text: email, ltr: true, external: false });
     for (const [kind, label] of [['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت']]) {
       const href = profileHref(kind, profile[kind]);
-      if (href) contacts.push({ label, href, text: C.safe(profile[kind]), ltr: true, external: true });
+      if (href && !hiddenContacts.has(kind)) contacts.push({ label, href, text: C.safe(profile[kind]), ltr: true, external: true });
     }
     const phone = C.safe(profile.phone);
-    if (phone) contacts.push({ label: 'موبایل', href: `tel:${phone.replace(/[\s-]/g, '')}`, text: phone, ltr: true, external: false });
+    if (phone && !hiddenContacts.has('phone')) contacts.push({ label: 'موبایل', href: `tel:${phone.replace(/[\s-]/g, '')}`, text: phone, ltr: true, external: false });
     const location = C.safe(profile.location);
-    if (location) contacts.push({ label: 'مکان', href: '', text: location });
+    if (location && !hiddenContacts.has('location')) contacts.push({ label: 'مکان', href: '', text: location });
+    for (const extra of (Array.isArray(profile.extraContacts) ? profile.extraContacts : [])) {
+      const label = C.safe(extra && extra.label), value = C.safe(extra && extra.value);
+      if (!value) continue;
+      if (/^https?:\/\//i.test(value)) contacts.push({ label: label || 'لینک', href: value, text: value, ltr: true, external: true });
+      else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) contacts.push({ label: label || 'ایمیل', href: `mailto:${value}`, text: value, ltr: true, external: false });
+      else contacts.push({ label: label || 'تماس', href: '', text: value });
+    }
     const skills = (Array.isArray(profile.skills) ? profile.skills : C.safe(profile.skills).split(/[,،]/).map(skill => ({ name: skill.trim(), level: '' })))
       .filter(skill => skill && C.safe(typeof skill === 'string' ? skill : skill.name));
     const languages = (Array.isArray(profile.languages) ? profile.languages : []).filter(lang => lang && C.safe(lang.name));
@@ -127,7 +136,7 @@
     aside.classList.remove('cv-sm', 'cv-md', 'cv-lg');
     aside.classList.add({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
     const avatar = C.safe(state.settings.brandImage);
-    const sec = (title, body) => body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
+    const sec = (key, title, body) => !hidden.has(key) && body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
     const skillRow = skill => {
       const skillName = C.safe(typeof skill === 'string' ? skill : skill.name);
       const level = C.safe(typeof skill === 'string' ? '' : skill.level);
@@ -135,19 +144,20 @@
       return `<div class="skill-row"><div class="skill-row-head"><span class="skill-name" dir="ltr">${C.esc(skillName)}</span>${level ? `<span class="skill-level">${C.esc(level)}</span>` : ''}</div>${level ? `<div class="skill-bar"><i style="width:${pct}%"></i></div>` : ''}</div>`;
     };
     const metaLine = (title, meta) => `${title ? `<div class="cv-item-title">${C.esc(title)}</div>` : ''}${meta ? `<div class="cv-item-meta">${C.esc(meta)}</div>` : ''}`;
-    aside.innerHTML = `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
+    aside.innerHTML = `<button type="button" class="profile-close" aria-label="بستن رزومه"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`
+      + `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
       + `${name ? `<h2 class="profile-name">${C.esc(name)}</h2>` : ''}`
       + `${job ? `<p class="profile-job">${C.esc(job)}</p>` : ''}`
-      + `${about ? `<p class="profile-about">${C.esc(about)}</p>` : ''}`
-      + `${skills.length ? `<div class="profile-skills">${skills.map(skillRow).join('')}</div>` : ''}`
-      + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text">${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : ''}`
-      + sec('دستاوردها', achievements.length ? `<ul class="cv-checks">${achievements.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : '')
-      + sec('زبان‌ها', languages.length ? `<ul class="cv-lines">${languages.map(lang => `<li><span>${C.esc(lang.name)}</span>${C.safe(lang.level) ? `<small>${C.esc(lang.level)}</small>` : ''}</li>`).join('')}</ul>` : '')
-      + sec('سوابق کاری', experiences.map(exp => `<div class="cv-item">${metaLine(C.safe(exp.role), [C.safe(exp.org), C.safe(exp.period)].filter(Boolean).join(' · '))}${Array.isArray(exp.bullets) && exp.bullets.map(C.safe).filter(Boolean).length ? `<ul class="cv-bullets">${exp.bullets.map(C.safe).filter(Boolean).map(bullet => `<li>${C.esc(bullet)}</li>`).join('')}</ul>` : ''}</div>`).join(''))
-      + sec('تحصیلات', education.map(edu => `<div class="cv-item">${metaLine(C.safe(edu.degree), [C.safe(edu.org), C.safe(edu.period)].filter(Boolean).join(' · '))}</div>`).join(''))
-      + sec('دوره‌های آموزشی', courses.map(course => `<div class="cv-item">${metaLine(C.safe(course.title), C.safe(course.meta))}</div>`).join(''))
-      + sec('پروژه‌ها و تجربیات', projects.map(project => `<div class="cv-item">${metaLine(C.safe(project.title), C.safe(project.meta))}</div>`).join(''))
-      + sec('مهارت‌های تکمیلی', softSkills.length ? `<ul class="cv-checks">${softSkills.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : '')
+      + `${about && !hidden.has('about') ? `<p class="profile-about">${C.esc(about)}</p>` : ''}`
+      + `${skills.length && !hidden.has('skills') ? `<div class="profile-skills">${skills.map(skillRow).join('')}</div>` : ''}`
+      + `${contacts.length && !hidden.has('contacts') ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text">${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : ''}`
+      + sec('achievements', 'دستاوردها', achievements.length ? `<ul class="cv-checks">${achievements.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : '')
+      + sec('languages', 'زبان‌ها', languages.length ? `<ul class="cv-lines">${languages.map(lang => `<li><span>${C.esc(lang.name)}</span>${C.safe(lang.level) ? `<small>${C.esc(lang.level)}</small>` : ''}</li>`).join('')}</ul>` : '')
+      + sec('experiences', 'سوابق کاری', experiences.map(exp => `<div class="cv-item">${metaLine(C.safe(exp.role), [C.safe(exp.org), C.safe(exp.period)].filter(Boolean).join(' · '))}${Array.isArray(exp.bullets) && exp.bullets.map(C.safe).filter(Boolean).length ? `<ul class="cv-bullets">${exp.bullets.map(C.safe).filter(Boolean).map(bullet => `<li>${C.esc(bullet)}</li>`).join('')}</ul>` : ''}</div>`).join(''))
+      + sec('education', 'تحصیلات', education.map(edu => `<div class="cv-item">${metaLine(C.safe(edu.degree), [C.safe(edu.org), C.safe(edu.period)].filter(Boolean).join(' · '))}</div>`).join(''))
+      + sec('courses', 'دوره‌های آموزشی', courses.map(course => `<div class="cv-item">${metaLine(C.safe(course.title), C.safe(course.meta))}</div>`).join(''))
+      + sec('projects', 'پروژه‌ها و تجربیات', projects.map(project => `<div class="cv-item">${metaLine(C.safe(project.title), C.safe(project.meta))}</div>`).join(''))
+      + sec('softSkills', 'مهارت‌های تکمیلی', softSkills.length ? `<ul class="cv-checks">${softSkills.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : '')
       + (C.safe(profile.fullResumeUrl) ? `<a class="profile-full" href="${C.esc(profile.fullResumeUrl)}"${/^https?:\/\//i.test(C.safe(profile.fullResumeUrl)) ? ' target="_blank" rel="noopener"' : ''}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>` : '');
     aside.hidden = false;
   }
@@ -303,7 +313,22 @@
   $('#profile-toggle')?.addEventListener('click', () => setProfileOpen(!$('#profile-sidebar')?.classList.contains('is-open')));
   $('#profile-backdrop')?.addEventListener('click', () => setProfileOpen(false));
   document.addEventListener('keydown', event => { if (event.key === 'Escape') setProfileOpen(false); });
-  $('#profile-sidebar')?.addEventListener('click', event => { if (event.target.closest('a')) setProfileOpen(false); });
+  $('#profile-sidebar')?.addEventListener('click', event => { if (event.target.closest('.profile-close') || event.target.closest('a')) setProfileOpen(false); });
+  const toTopBtn = $('#to-top');
+  const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function syncScrollFx() {
+    const asideEl = $('#profile-sidebar');
+    if (asideEl && !asideEl.hidden) {
+      const maxPage = document.documentElement.scrollHeight - innerHeight;
+      const maxSide = asideEl.scrollHeight - asideEl.clientHeight;
+      if (maxPage > 0 && maxSide > 0) asideEl.scrollTop = (scrollY / maxPage) * maxSide;
+    }
+    if (toTopBtn) toTopBtn.classList.toggle('is-visible', scrollY > 300);
+  }
+  let scrollRaf = 0;
+  addEventListener('scroll', () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; syncScrollFx(); }); }, { passive: true });
+  toTopBtn?.addEventListener('click', () => scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }));
+  requestAnimationFrame(syncScrollFx);
 
   load();
 })();
