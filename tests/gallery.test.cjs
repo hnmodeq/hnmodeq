@@ -94,6 +94,12 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(js, /card-hover-video/);
   assert.match(js, /card-hover-video/);
   const adminJs = fs.readFileSync(path.join(root, 'gallery-admin.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'gallery.css'), 'utf8');
+  // scrollbar + skill tags must follow the owner theme color (no hardcoded purples)
+  assert.equal(css.includes('#6b548f'), false);
+  assert.equal(css.includes('#4b365f'), false);
+  assert.match(css, /::-webkit-scrollbar-thumb[^{]*\{background:var\(--purple\)/);
+  assert.match(css, /\.skill-chip\{[^}]*color-mix\(in srgb,var\(--purple\)/);
   assert.equal(adminJs.includes('sec-hide-en'), false);
   assert.equal(adminJs.includes('sec-name-en'), false);
   assert.match(adminJs, /data-sec-upload/);
