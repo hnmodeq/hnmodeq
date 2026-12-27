@@ -49,7 +49,7 @@
     if (saving || !isDirty) return;
     saving = true; updateSaveBar();
     const payload = clone(state);
-    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2, profileVersion: 1 };
+    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2, profileVersion: 2 };
     try {
       const saved = await D.saveState(payload);
       serverState = saved; state = clone(saved); savedJson = JSON.stringify(state);
@@ -114,13 +114,73 @@
     return block;
   }
 
-  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-skills', 'skills'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
+  // Structured CV list editors (skills/languages pairs, generic
+  // title rows, experience cards). Typing updates state in place;
+  // editors only re-render on add/remove/load (never while typing).
+  const PROF_EDITORS = {
+    'prof-skills': { key: 'skills', type: 'pair', levelSelect: true },
+    'prof-languages': { key: 'languages', type: 'pair' },
+    'prof-education': { key: 'education', type: 'rows', fields: ['degree', 'org', 'period'] },
+    'prof-courses': { key: 'courses', type: 'rows', fields: ['title', 'meta'] },
+    'prof-projects': { key: 'projects', type: 'rows', fields: ['title', 'meta'] },
+    'prof-experiences': { key: 'experiences', type: 'experience' }
+  };
+  const PROF_PLACEHOLDERS = { degree: 'مدرک / رشته', org: 'مرکز / سازمان', period: 'بازه زمانی', title: 'عنوان', meta: 'توضیح کوتاه', name: 'نام' };
+  const SKILL_LEVELS = ['', 'مقدماتی', 'متوسط', 'پیشرفته', 'حرفه‌ای'];
+  function profileArr(key) {
+    if (!state.settings.profile || typeof state.settings.profile !== 'object') state.settings.profile = {};
+    if (!Array.isArray(state.settings.profile[key])) state.settings.profile[key] = [];
+    return state.settings.profile[key];
+  }
+  function renderProfEditor(id) {
+    const cfg = PROF_EDITORS[id], box = document.getElementById(id);
+    if (!cfg || !box) return;
+    const items = profileArr(cfg.key);
+    if (!items.length) { box.innerHTML = '<p class="prof-empty">هنوز موردی ثبت نشده است؛ با دکمهٔ زیر اضافه کنید.</p>'; return; }
+    if (cfg.type === 'pair') {
+      box.innerHTML = items.map((item, i) => {
+        const level = cfg.levelSelect
+          ? `<select class="pair-level" data-idx="${i}" data-field="level" aria-label="سطح">${SKILL_LEVELS.concat(SKILL_LEVELS.includes(item.level || '') ? [] : [item.level || '']).map(level => `<option value="${esc(level)}" ${(item.level || '') === level ? 'selected' : ''}>${level || 'بدون سطح'}</option>`).join('')}</select>`
+          : `<input class="pair-level" data-idx="${i}" data-field="level" value="${esc(item.level || '')}" placeholder="سطح (مثلاً بالاتر از متوسط)" maxlength="60">`;
+        return `<div class="pair-row"><input class="pair-name" data-idx="${i}" data-field="name" value="${esc(item.name || '')}" placeholder="نام" maxlength="80" dir="auto">${level}<button type="button" class="button button--danger button--small prof-remove" data-idx="${i}">حذف</button></div>`;
+      }).join('');
+    } else if (cfg.type === 'rows') {
+      box.innerHTML = items.map((item, i) => `<div class="pair-row">${cfg.fields.map(field => `<input class="row-input" data-idx="${i}" data-field="${field}" value="${esc(item[field] || '')}" placeholder="${PROF_PLACEHOLDERS[field] || field}" maxlength="160">`).join('')}<button type="button" class="button button--danger button--small prof-remove" data-idx="${i}">حذف</button></div>`).join('');
+    } else {
+      box.innerHTML = items.map((item, i) => `<div class="exp-card"><div class="pair-row exp-head"><input class="row-input" data-idx="${i}" data-field="role" value="${esc(item.role || '')}" placeholder="عنوان شغلی" maxlength="160"><button type="button" class="button button--danger button--small prof-remove" data-idx="${i}">حذف</button></div><div class="pair-row"><input class="row-input" data-idx="${i}" data-field="org" value="${esc(item.org || '')}" placeholder="شرکت / سازمان" maxlength="160"><input class="row-input" data-idx="${i}" data-field="period" value="${esc(item.period || '')}" placeholder="بازه زمانی" maxlength="80"></div><textarea class="exp-bullets" data-idx="${i}" data-field="bullets" rows="3" placeholder="شرح وظایف و دستاوردها — هر مورد در یک خط">${esc((item.bullets || []).join('\n'))}</textarea></div>`).join('');
+    }
+  }
+  function renderProfileEditors() {
+    for (const id of Object.keys(PROF_EDITORS)) {
+      const box = document.getElementById(id);
+      if (!box || box.contains(document.activeElement)) continue; // never steal focus while typing
+      renderProfEditor(id);
+    }
+  }
+  const THEME_FIELDS = [['accent', 'theme-accent'], ['accent2', 'theme-accent2'], ['background', 'theme-background'], ['surface', 'theme-surface'], ['text', 'theme-text']];
+  const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  const expandHex = value => value.length === 4 ? '#' + value.slice(1).split('').map(ch => ch + ch).join('') : value;
+  function renderThemeSettings() {
+    const theme = { ...(C.DEFAULT_THEME || {}), ...((state.settings || {}).theme || {}) };
+    for (const [key, id] of THEME_FIELDS) {
+      const color = document.getElementById(id), text = document.getElementById(id + '-text');
+      const value = String(theme[key] || '');
+      if (color && document.activeElement !== color && HEX_COLOR.test(value)) color.value = expandHex(value);
+      if (text && document.activeElement !== text) text.value = value;
+    }
+  }
+  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-location', 'location'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
   function renderProfileSettings() {
     const profile = (state.settings && state.settings.profile) || {};
     for (const [id, key] of PROFILE_FIELDS) {
       const el = document.getElementById(id);
       if (el && document.activeElement !== el) el.value = profile[key] || '';
     }
+    for (const [id, key] of [['profile-softskills', 'softSkills'], ['profile-achievements', 'achievements']]) {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = (Array.isArray(profile[key]) ? profile[key] : []).join('\n');
+    }
+    renderProfileEditors();
     const preview = $('#profile-preview'), removeImg = $('#profile-remove-img');
     const image = state.settings.brandImage || '';
     if (preview) { preview.src = image; preview.hidden = !image; }
@@ -146,7 +206,7 @@
     const wrap = $('#sections');
     wrap.replaceChildren();
     secs.forEach((section, index) => wrap.append(sectionBlock(section, index, list.filter(item => item.sectionId === section.id))));
-    renderPlayerSettings(); renderProfileSettings();
+    renderPlayerSettings(); renderProfileSettings(); renderThemeSettings();
   }
 
   // Move a chip visually into its new zone right away (no re-render,
@@ -323,6 +383,53 @@
     const el = document.getElementById(id);
     if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value }; markDirty(); });
   }
+  for (const [id, key] of [['profile-softskills', 'softSkills'], ['profile-achievements', 'achievements']]) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value.split('\n').map(value => value.trim()).filter(Boolean) }; markDirty(); });
+  }
+  for (const [id, cfg] of Object.entries(PROF_EDITORS)) {
+    const box = document.getElementById(id);
+    if (!box) continue;
+    box.addEventListener('input', event => {
+      const field = event.target.dataset.field, idx = Number(event.target.dataset.idx);
+      if (!field || Number.isNaN(idx)) return;
+      const item = profileArr(cfg.key)[idx];
+      if (!item) return;
+      if (field === 'bullets') item.bullets = event.target.value.split('\n').map(value => value.trim()).filter(Boolean);
+      else item[field] = event.target.value;
+      markDirty();
+    });
+    box.addEventListener('click', event => {
+      const btn = event.target.closest('.prof-remove');
+      if (!btn) return;
+      profileArr(cfg.key).splice(Number(btn.dataset.idx), 1);
+      renderProfEditor(id); markDirty();
+    });
+  }
+  $('#profile-panel')?.addEventListener('click', event => {
+    const btn = event.target.closest('[data-prof-add]');
+    if (!btn) return;
+    const blanks = { skills: { name: '', level: '' }, languages: { name: '', level: '' }, experience: { role: '', org: '', period: '', bullets: [] }, education: { degree: '', org: '', period: '' }, courses: { title: '', meta: '' }, projects: { title: '', meta: '' } };
+    const keyOfKind = { skills: 'skills', languages: 'languages', experience: 'experiences', education: 'education', courses: 'courses', projects: 'projects' };
+    const idOfKind = { skills: 'prof-skills', languages: 'prof-languages', experience: 'prof-experiences', education: 'prof-education', courses: 'prof-courses', projects: 'prof-projects' };
+    const kind = btn.dataset.profAdd, key = keyOfKind[kind];
+    if (!key || !blanks[kind]) return;
+    profileArr(key).push({ ...blanks[kind] });
+    renderProfEditor(idOfKind[kind]); markDirty();
+    const box = document.getElementById(idOfKind[kind]);
+    box?.querySelectorAll(`[data-idx="${profileArr(key).length - 1}"]`)[0]?.focus();
+  });
+  function setTheme(key, value) {
+    if (!HEX_COLOR.test(value)) return;
+    state.settings.theme = { ...((state.settings || {}).theme || {}), [key]: value.toLowerCase() };
+    markDirty();
+  }
+  for (const [key, id] of THEME_FIELDS) {
+    const color = document.getElementById(id), text = document.getElementById(id + '-text');
+    color?.addEventListener('input', () => { if (text && document.activeElement !== text) text.value = color.value; setTheme(key, color.value); });
+    text?.addEventListener('input', () => { const value = text.value.trim(); if (HEX_COLOR.test(value)) { if (color) color.value = expandHex(value); setTheme(key, value); } });
+  }
+  $('#theme-reset')?.addEventListener('click', () => { state.settings.theme = { ...(C.DEFAULT_THEME || {}) }; renderThemeSettings(); markDirty(); toast('رنگ‌های پیش‌فرض انتخاب شدند؛ برای اعمال «ذخیره و اعمال» را بزنید.'); });
   $('#profile-remove-img')?.addEventListener('click', () => { state.settings.brandImage = ''; renderProfileSettings(); markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';

@@ -62,8 +62,42 @@
           <label>تلگرام<input id="profile-telegram" dir="ltr" maxlength="120" placeholder="آیدی (بدون @)"></label>
           <label>وب‌سایت<input id="profile-website" dir="ltr" maxlength="200"></label>
           <label>مکان (شهر / منطقه)<input id="profile-location" maxlength="80"></label>
-          <label>مهارت‌ها و نرم‌افزارها<input id="profile-skills" dir="ltr" maxlength="300" placeholder="Premiere Pro, After Effects, ..."></label>
         </div>
+        <h3 class="prof-sub">نرم‌افزارها و مهارت‌ها</h3>
+        <div id="prof-skills" class="prof-list"></div>
+        <button type="button" class="button button--secondary button--small" data-prof-add="skills">افزودن نرم‌افزار</button>
+        <h3 class="prof-sub">زبان‌ها</h3>
+        <div id="prof-languages" class="prof-list"></div>
+        <button type="button" class="button button--secondary button--small" data-prof-add="languages">افزودن زبان</button>
+        <h3 class="prof-sub">سوابق کاری</h3>
+        <div id="prof-experiences" class="prof-list"></div>
+        <button type="button" class="button button--secondary button--small" data-prof-add="experience">افزودن سابقه کاری</button>
+        <h3 class="prof-sub">تحصیلات</h3>
+        <div id="prof-education" class="prof-list"></div>
+        <button type="button" class="button button--secondary button--small" data-prof-add="education">افزودن تحصیل</button>
+        <h3 class="prof-sub">دوره‌های آموزشی</h3>
+        <div id="prof-courses" class="prof-list"></div>
+        <button type="button" class="button button--secondary button--small" data-prof-add="courses">افزودن دوره آموزشی</button>
+        <h3 class="prof-sub">پروژه‌ها و تجربیات</h3>
+        <div id="prof-projects" class="prof-list"></div>
+        <button type="button" class="button button--secondary button--small" data-prof-add="projects">افزودن پروژه</button>
+        <div class="profile-edit profile-lines">
+          <label>مهارت‌های تکمیلی<textarea id="profile-softskills" rows="3" placeholder="هر مهارت در یک خط"></textarea></label>
+          <label>دستاوردها<textarea id="profile-achievements" rows="3" placeholder="هر دستاورد در یک خط"></textarea></label>
+        </div>
+      </section>
+
+      <section class="admin-panel" id="theme-panel">
+        <h2>رنگ‌بندی سایت</h2>
+        <p class="panel-hint">رنگ‌های صفحهٔ اصلی را انتخاب کنید؛ بعد از «ذخیره و اعمال» در سایت اعمال می‌شوند. برای برگشت به رنگ‌های پیش‌فرض دکمهٔ بازنشانی را بزنید.</p>
+        <div class="theme-grid">
+          <label>رنگ اصلی (گرادیان و تأکیدها)<span class="theme-ctrl"><input type="color" id="theme-accent"><input type="text" id="theme-accent-text" dir="ltr" maxlength="7" placeholder="#a54cff"></span></label>
+          <label>رنگ دوم گرادیان<span class="theme-ctrl"><input type="color" id="theme-accent2"><input type="text" id="theme-accent2-text" dir="ltr" maxlength="7" placeholder="#f04ecb"></span></label>
+          <label>پس‌زمینهٔ صفحه<span class="theme-ctrl"><input type="color" id="theme-background"><input type="text" id="theme-background-text" dir="ltr" maxlength="7" placeholder="#0b0b13"></span></label>
+          <label>رنگ کارت‌ها و پنل‌ها<span class="theme-ctrl"><input type="color" id="theme-surface"><input type="text" id="theme-surface-text" dir="ltr" maxlength="7" placeholder="#191925"></span></label>
+          <label>رنگ متن<span class="theme-ctrl"><input type="color" id="theme-text"><input type="text" id="theme-text-text" dir="ltr" maxlength="7" placeholder="#f6f5fb"></span></label>
+        </div>
+        <button type="button" id="theme-reset" class="button button--secondary button--small">بازنشانی رنگ‌های پیش‌فرض</button>
       </section>
 
       <section class="admin-panel" id="player-panel">

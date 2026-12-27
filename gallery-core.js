@@ -13,10 +13,83 @@
     { id: 'social', name: 'محتوای اجتماعی', icon: 'social', slug: 'social-media' }
   ];
   // Public resume data (from the owner's PDF): headline, summary,
-  // achievements, contact channels, location and top tools. Private
-  // items (salary expectations, marital status, ...) are excluded.
-  const DEFAULT_PROFILE = { name: 'حسین مدق', jobTitle: 'تدوین ویدیو، موشن گرافیک و تصویربرداری', about: 'متخصص تولید محتوای ویدیویی و خلاقانه با تجربه در تدوین، موشن گرافیک، تصویربرداری، نورپردازی، طراحی صدا، اصلاح رنگ و کارگردانی؛ از ایده تا خلق اثر بصری. مشارکت در تولید بیش از ۱۶۵ ویدیوی بلند یوتیوب و ۹۶۶ محتوای اینستاگرامی و رشد صفحه اینستاگرام از ۱۶ هزار به ۱۳۷ هزار دنبال‌کننده.', location: 'کرج، گوهردشت', email: 'hnmodeq@gmail.com', phone: '09365858089', instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir', skills: 'Premiere Pro, After Effects, DaVinci Resolve, Photoshop, HTML/CSS' };
-  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, profile: { ...DEFAULT_PROFILE } };
+  // software skills with levels, languages, achievements, work
+  // history, education, courses and projects. Private items from
+  // the PDF (salary expectations, marital status, national ID,
+  // age, military service) are intentionally excluded.
+  const DEFAULT_PROFILE = {
+    name: 'حسین مدق',
+    jobTitle: 'تدوین ویدیو، موشن گرافیک و تصویربرداری',
+    about: 'متخصص تولید محتوای ویدیویی و خلاقانه با تجربه در تدوین، موشن گرافیک، تصویربرداری، نورپردازی، طراحی صحنه و صدا، اصلاح و درجه‌بندی رنگ و کارگردانی؛ از ایده تا خلق اثر بصری. شناخت عمیق پلتفرم‌های اجتماعی و ارتباط مؤثر با مخاطب. مشارکت در تولید بیش از ۱۶۵ ویدیوی بلند یوتیوب و ۹۶۶ محتوای اینستاگرامی و رشد صفحه اینستاگرام از ۱۶ هزار به ۱۳۷ هزار دنبال‌کننده.',
+    location: 'کرج، گوهردشت', email: 'hnmodeq@gmail.com', phone: '09365858089',
+    instagram: 'https://www.instagram.com/bumimreal', linkedin: '', telegram: '', website: 'https://www.hnmodeq.ir',
+    skills: [
+      { name: 'DaVinci Resolve', level: 'پیشرفته' }, { name: 'Adobe After Effects', level: 'پیشرفته' },
+      { name: 'Adobe Premiere', level: 'پیشرفته' }, { name: 'Adobe Photoshop', level: 'متوسط' },
+      { name: 'HTML & CSS', level: 'متوسط' }, { name: 'Microsoft Word', level: 'متوسط' },
+      { name: 'Microsoft Excel', level: 'متوسط' }, { name: 'Microsoft PowerPoint', level: 'متوسط' },
+      { name: 'Adobe Illustrator', level: 'مقدماتی' }, { name: 'JavaScript', level: 'مقدماتی' },
+      { name: 'Blender', level: 'مقدماتی' }, { name: 'SketchUp', level: 'مقدماتی' }, { name: 'V-Ray', level: 'مقدماتی' }
+    ],
+    languages: [{ name: 'انگلیسی', level: 'بالاتر از متوسط' }],
+    softSkills: ['تدوین و بازنگری استراتژی محتوا', 'کارگردانی و هدایت خلاقانه تیم تولید محتوا', 'ارزیابی عملکرد و مدیریت کیفیت تیم', 'هماهنگی عوامل و بازیگران جلوی دوربین', 'مدیریت و رشد شبکه‌های اجتماعی', 'طراحی وب و رابط بصری', 'موشن گرافیک دوبعدی و سه‌بعدی', 'توسعه نرم‌افزار با کمک ابزارهای هوش مصنوعی'],
+    achievements: ['طراحی، توسعه و راه‌اندازی وب‌سایت رسمی شرکت رسا ارتباطات هونامیک (rastaak.co)', 'مشارکت در تولید بیش از ۱۶۵ ویدیوی بلند یوتیوب و ۹۶۶ محتوای اینستاگرامی', 'رشد صفحه اینستاگرام از حدود ۱۶ هزار به ۱۳۷ هزار دنبال‌کننده'],
+    experiences: [
+      { role: 'تدوینگر ویدیو، موشن دیزاینر و توسعه‌دهنده وب مبتنی بر هوش مصنوعی', org: 'شرکت رسا ارتباطات هونامیک — کرج', period: 'مهر ۱۴۰۲ تا کنون (۳ سال و ۳ ماه)', bullets: [
+        'از اسفند ۱۴۰۴: توسعه‌دهنده نرم‌افزار مبتنی بر هوش مصنوعی عامل‌محور (Agentic) با ابزارهای هوش مصنوعی — طراحی و راه‌اندازی وب‌سایت رسمی شرکت از جمله Arena.ai',
+        'هدایت طراحی بصری و توسعه فنی وب‌سایت و پشتیبانی از فرآیند استقرار (Deployment)',
+        'از مهر ۱۴۰۲: تدوین محتوای ویدیویی و ساخت موشن گرافیک',
+        'پشتیبانی از تولیدات ویدیویی از طریق تصویربرداری، نورپردازی و آماده‌سازی صحنه',
+        'آذر تا بهمن ۱۴۰۴: سرپرست تولید محتوای خلاقانه — هدایت و هماهنگی تیم تولید محتوا و کارگردانی تولیدات ویدیویی',
+        'آموزش و راهنمایی اعضای تیم در طراحی گرافیک، سناریونویسی و تولید محتوای اینستاگرام',
+        'حضور جلوی دوربین در مواقع مورد نیاز'
+      ] },
+      { role: 'تدوینگر ویدیو و موشن دیزاینر', org: 'کندوآوران — تهران', period: 'شهریور ۱۴۰۴ تا بهمن ۱۴۰۴ (۵ ماه)', bullets: [
+        'تدوین محتوای ویدیویی و ساخت موشن گرافیک‌های اختصاصی',
+        'طراحی المان‌های بصری و انیمیشن‌ها برای پشتیبانی و تقویت محتوای آموزشی'
+      ] },
+      { role: 'تدوینگر ویدیو و موشن دیزاینر', org: 'ابرکلاس — تهران', period: 'دی ۱۴۰۳ تا بهمن ۱۴۰۴ (۱ سال و ۱ ماه)', bullets: [
+        'تدوین ویدئوهای دورکاری برای دوره‌ها و محتوای آموزشی',
+        'ساخت موشن گرافیک و تحویل فایل‌ها و خروجی‌های نهایی به تیم'
+      ] },
+      { role: 'کارشناس تولید محتوای آموزشی', org: 'مرکز آموزشی و پژوهشی رایانگان — کرج', period: 'فروردین ۱۴۰۰ تا دی ۱۴۰۲ (۳ سال و ۱ ماه)', bullets: [
+        'هماهنگی جلسات ضبط با مدرسان و آماده‌سازی آن‌ها برای تولید استودیو',
+        'راه‌اندازی و تنظیم نورپردازی و سیستم صوتی کلاس‌های آنلاین زنده',
+        'مدیریت پخش زنده (Livestreaming) و ضبط جلسات آموزشی',
+        'تدوین کلاس‌های ضبط‌شده و تبدیل آن‌ها به دوره‌های آموزشی ویدیویی',
+        'بارگذاری محتوای دوره‌ها (ویدیوها، پرسش و پاسخ‌ها و آزمون‌ها) در پلتفرم آموزشی'
+      ] },
+      { role: 'مدیر کانال یوتیوب', org: 'آژانس دیجیتال مارکتینگ بامداد — تهران', period: 'اردیبهشت ۱۴۰۰ تا دی ۱۴۰۰ (۸ ماه)', bullets: [
+        'مدیریت انتشار و زمان‌بندی ویدیوها برای تولیدکنندگان محتوای یوتیوب',
+        'نگارش و بهینه‌سازی عنوان، توضیحات و تگ‌های ویدیوها',
+        'نگهداری و به‌روزرسانی اطلاعات کانال‌های یوتیوب',
+        'رسیدگی به مسائل مرتبط با کپی‌رایت و کلیم‌های مربوط به استفاده غیرمجاز از محتوا'
+      ] }
+    ],
+    education: [
+      { degree: 'کارشناسی مهندسی معماری', org: 'دانشگاه آزاد اسلامی', period: '۱۳۹۲ تا ۱۳۹۵' },
+      { degree: 'کاردانی مهندسی معماری', org: 'سازمان سما', period: '۱۳۸۸ تا ۱۳۹۲' }
+    ],
+    courses: [
+      { title: 'موشن گرافیک و جلوه‌های بصری با داوینچی ریزالو ۱۸ و فیوژن — کمپانی بلک مجیک', meta: '۱۸۰ ساعت · ۱۴۰۰' },
+      { title: 'اصلاح رنگ با داوینچی ریزالو ۱۷ — کمپانی بلک مجیک', meta: '۱۸۰ ساعت · ۱۴۰۰' },
+      { title: 'ادیت ویدیو با داوینچی ریزالو ۱۷ — کمپانی بلک مجیک', meta: '۱۸۰ ساعت · ۱۴۰۰' },
+      { title: 'کارگاه آموزشی عکاسی صنعتی مقدماتی', meta: '۱ ساعت · ۱۴۰۴' },
+      { title: 'کارگاه آموزشی تنظیمات مقدماتی RAW در فتوشاپ', meta: '۱ ساعت · ۱۴۰۴' },
+      { title: 'کارگاه آموزشی مفاهیم مقدماتی عکاسی', meta: '۱ ساعت · ۱۴۰۴' },
+      { title: 'آموزش پروژه‌محور ReactJS و Tailwind CSS — فرادرس', meta: '۱۴۰۵' },
+      { title: 'آموزش جاوااسکریپت — فرادرس', meta: '۱۴۰۵' }
+    ],
+    projects: [
+      { title: 'طراحی وب‌سایت رسا ارتباطات هونامیک', meta: '۱۴۰۵' },
+      { title: 'صداگذاری و میکس فیلم کوتاه «گورلا»', meta: '۱۴۰۳' },
+      { title: 'اصلاح رنگ ویدیو موزیک «من» از فردین', meta: '۱۴۰۲' }
+    ]
+  };
+  // Owner-editable site colors (admin «رنگ‌بندی سایت» panel).
+  const DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' };
+  const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -39,16 +112,40 @@
     const state = raw && typeof raw === 'object' ? raw : {};
     const rawSettings = state.settings && typeof state.settings === 'object' ? state.settings : {};
     const rawProfile = rawSettings.profile && typeof rawSettings.profile === 'object' ? rawSettings.profile : {};
-    const profileFromPdf = (Number(rawSettings.profileVersion) || 0) < 1;
-    const mergedProfile = { ...DEFAULT_PROFILE };
+    const profileVersion = Number(rawSettings.profileVersion) || 0;
+    const mergedProfile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
     for (const [key, value] of Object.entries(rawProfile)) {
-      if (!profileFromPdf || value === undefined || value === null || String(value).trim() !== '') mergedProfile[key] = value;
+      if (profileVersion < 1) {
+        if (value !== undefined && value !== null && String(value).trim() !== '') mergedProfile[key] = value;
+      } else mergedProfile[key] = value;
+    }
+    // v2 structured profile: pre-v2 saves stored skills as one
+    // comma-separated string and had no list fields. Convert/fill
+    // from the PDF defaults (owner edits from v2 on are kept exact,
+    // including intentionally cleared lists).
+    if (typeof mergedProfile.skills === 'string') {
+      mergedProfile.skills = mergedProfile.skills.split(/[,،]/).map(name => ({ name: name.trim(), level: '' })).filter(skill => skill.name);
+    }
+    if (!Array.isArray(mergedProfile.skills)) mergedProfile.skills = JSON.parse(JSON.stringify(DEFAULT_PROFILE.skills));
+    mergedProfile.skills = mergedProfile.skills.map(skill => typeof skill === 'string'
+      ? { name: skill.trim(), level: '' }
+      : { name: String((skill && skill.name) || '').trim(), level: String((skill && skill.level) || '').trim() }).filter(skill => skill.name);
+    if (profileVersion < 2) {
+      if (!mergedProfile.skills.length) mergedProfile.skills = JSON.parse(JSON.stringify(DEFAULT_PROFILE.skills));
+      for (const key of ['languages', 'softSkills', 'achievements', 'experiences', 'education', 'courses', 'projects']) {
+        if (!Array.isArray(mergedProfile[key]) || !mergedProfile[key].length) mergedProfile[key] = JSON.parse(JSON.stringify(DEFAULT_PROFILE[key]));
+      }
+    }
+    const rawTheme = rawSettings.theme && typeof rawSettings.theme === 'object' ? rawSettings.theme : {};
+    const theme = { ...DEFAULT_THEME };
+    for (const key of Object.keys(DEFAULT_THEME)) {
+      if (HEX_COLOR.test(String(rawTheme[key] || ''))) theme[key] = String(rawTheme[key]).toLowerCase();
     }
     return {
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
       items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
-      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme }
     };
   }
 
@@ -219,5 +316,5 @@
   function uniqueId() { return globalThis.crypto?.randomUUID?.() || `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
   function isHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
 
-  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, DEFAULT_PROFILE, hashKey, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
+  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, DEFAULT_PROFILE, DEFAULT_THEME, hashKey, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
 });
