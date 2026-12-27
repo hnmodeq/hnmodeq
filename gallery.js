@@ -119,6 +119,8 @@
       return;
     }
     if (toggle) toggle.hidden = false;
+    aside.classList.remove('cv-sm', 'cv-md', 'cv-lg');
+    aside.classList.add({ sm: 'cv-sm', lg: 'cv-lg' }[state.settings.cvTextSize] || 'cv-md');
     const avatar = C.safe(state.settings.brandImage);
     const sec = (title, body) => body ? `<div class="profile-sec"><h3>${title}</h3>${body}</div>` : '';
     const skillChip = skill => {
@@ -140,7 +142,7 @@
       + sec('دوره‌های آموزشی', courses.map(course => `<div class="cv-item">${metaLine(C.safe(course.title), C.safe(course.meta))}</div>`).join(''))
       + sec('پروژه‌ها و تجربیات', projects.map(project => `<div class="cv-item">${metaLine(C.safe(project.title), C.safe(project.meta))}</div>`).join(''))
       + sec('مهارت‌های تکمیلی', softSkills.length ? `<ul class="cv-checks">${softSkills.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : '')
-      + `<a class="profile-full" href="/home">مشاهده رزومه کامل ↗</a>`;
+      + (C.safe(profile.fullResumeUrl) ? `<a class="profile-full" href="${C.esc(profile.fullResumeUrl)}"${/^https?:\/\//i.test(C.safe(profile.fullResumeUrl)) ? ' target="_blank" rel="noopener"' : ''}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>` : '');
     aside.hidden = false;
   }
 

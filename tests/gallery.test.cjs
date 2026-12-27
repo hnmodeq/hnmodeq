@@ -101,6 +101,13 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminHtml, /id="profile-file"/);
   assert.match(adminHtml, /id="profile-location"/);
   assert.match(adminHtml, /id="prof-skills"/);
+  assert.match(adminHtml, /id="cv-preview"/);
+  assert.match(adminHtml, /id="profile-fulltext"/);
+  assert.match(adminHtml, /id="profile-cvsize"/);
+  assert.ok(adminHtml.indexOf('id="profile-panel"') < adminHtml.indexOf('id="pool-panel"')); // settings above sections
+  assert.match(adminJs, /renderCvPreview/);
+  assert.match(adminJs, /persistZoneOrder/);
+  assert.match(adminJs, /applyAdminTheme/);
   assert.match(adminHtml, /id="prof-experiences"/);
   assert.match(adminHtml, /id="theme-accent"/);
   assert.match(adminJs, /data-prof-add/);
@@ -110,6 +117,11 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /saveNow/);
   assert.match(adminJs, /discardChanges/);
   assert.match(adminJs, /moveChipDom/);
+});
+
+test('seedInitialSections orders items by the owner-set order field', () => {
+  const seeded = C.seedInitialSections([{ key: 'a', order: 30 }, { key: 'b', order: 10 }, { key: 'c' }], [{ id: 's1', nameFa: 'بخش' }], { sectionsSeeded: true, layoutVersion: 2 });
+  assert.deepEqual(seeded.items.map(item => item.key), ['b', 'a', 'c']);
 });
 
 test('seeding creates three default sections on a fresh start and distributes deterministically', () => {
@@ -185,6 +197,10 @@ test('profile defaults merge under saved profile values', () => {
   assert.ok(fresh.settings.profile.courses.length >= 5);
   assert.equal(fresh.settings.profile.languages[0].name, 'انگلیسی');
   assert.equal(fresh.settings.theme.accent, '#a54cff');
+  assert.equal(fresh.settings.profile.fullResumeUrl, '/home');
+  assert.equal(fresh.settings.cvTextSize, 'md');
+  assert.equal(C.normalizeState({ settings: { cvTextSize: 'huge' } }).settings.cvTextSize, 'md');
+  assert.equal(C.normalizeState({ settings: { cvTextSize: 'lg' } }).settings.cvTextSize, 'lg');
   assert.ok(fresh.settings.profile.about.includes('۱۶۵'));
   // empty stored fields fall back to the PDF defaults only before profileVersion=1;
   // afterwards an explicitly cleared field stays cleared

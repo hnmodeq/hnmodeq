@@ -164,14 +164,42 @@ const C = require('../gallery-core.js');
   assert.ok(await admin.locator('#prof-skills .pair-row').count() >= 5);
   assert.equal(await admin.locator('#prof-experiences .exp-card').count(), 5);
   assert.equal(await admin.locator('#theme-panel').isVisible(), true);
+  // settings panels sit above the sections management
+  assert.equal(await admin.evaluate(() => { const p = document.querySelector('#profile-panel'), pool = document.querySelector('#pool-panel'); return !!(p && pool && (p.compareDocumentPosition(pool) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true);
+  assert.equal(await admin.locator('#cv-preview .profile-name').getAttribute('contenteditable'), 'true');
+  assert.equal(await admin.locator('html').evaluate(el => el.style.getPropertyValue('--admin-cols')), '6'); // chips mirror homepage columns
+  // inline-edit the CV name directly in the live preview + full-resume button text via form
+  await admin.locator('#cv-preview .profile-name').click();
+  await admin.keyboard.press('Control+a');
+  await admin.keyboard.type('نام پریویو');
+  await admin.locator('#profile-fulltext').fill('رزومهٔ کامل من');
   await admin.locator('#prof-skills .pair-name').first().fill('TestSkillXYZ');
   await admin.evaluate(() => { const el = document.querySelector('#theme-accent'); el.value = '#2563eb'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.equal(await admin.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--purple').trim()), '#2563eb'); // admin panel recolors live
   assert.equal(await admin.locator('#save-btn').isDisabled(), false);
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.theme?.accent === '#2563eb' && (v.data?.settings?.profile?.skills || []).some(skill => skill.name === 'TestSkillXYZ'); }, null, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--purple').trim()), '#2563eb');
   assert.ok((await page.locator('#profile-sidebar').textContent()).includes('TestSkillXYZ'));
+  assert.equal(await page.locator('.profile-name').textContent(), 'نام پریویو'); // edited inline in the admin preview
+  assert.ok((await page.locator('.profile-full').textContent()).includes('رزومهٔ کامل من'));
+  // drag-reorder inside the first section: first chip moves below the second, order persists
+  const reorder = await admin.evaluate(() => {
+    const zone = document.querySelector('.section-block .section-videos');
+    const chips = [...zone.querySelectorAll('.video-chip')];
+    const first = chips[0], second = chips[1];
+    const dt = new DataTransfer();
+    const r2 = second.getBoundingClientRect();
+    first.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+    zone.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 4, clientY: r2.bottom + 4 }));
+    first.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+    return { firstKey: first.dataset.key, secondKey: second.dataset.key, secondTitle: second.querySelector('.chip-title').value };
+  });
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async ({ firstKey, secondKey }) => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const a = v.data?.items?.[firstKey], b = v.data?.items?.[secondKey]; return a && b && typeof a.order === 'number' && typeof b.order === 'number' && a.order > b.order; }, reorder, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.gallery-section .gallery-card strong').first().textContent(), reorder.secondTitle);
   // add a section (draft) and save
   await admin.locator('#add-section').click();
   await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });
