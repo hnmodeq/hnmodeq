@@ -90,32 +90,70 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /moveChipDom/);
 });
 
-test('seeding creates four default sections and distributes unassigned videos deterministically', () => {
+test('seeding creates three default sections on a fresh start and distributes deterministically', () => {
   const items = Array.from({ length: 20 }, (_, i) => ({ key: `video-${i}.mp4` }));
   const a = C.seedInitialSections(items, [], {});
-  assert.equal(a.sections.length, 4);
+  assert.equal(a.sections.length, 3);
   assert.ok(a.items.every(item => a.sections.some(section => section.id === item.sectionId)));
   const b = C.seedInitialSections(items, [], {});
   assert.deepEqual(a.items.map(item => item.sectionId), b.items.map(item => item.sectionId));
-  // existing valid assignment preserved, list topped up to four
+  // existing sections are respected (never topped up); valid assignments preserved
   const c = C.seedInitialSections([{ key: 'x.mp4', sectionId: 'mine' }, { key: 'y.mp4' }], [{ id: 'mine', nameFa: 'بخش من' }], {});
-  assert.equal(c.sections.length, 4);
+  assert.equal(c.sections.length, 1);
   assert.equal(c.items[0].sectionId, 'mine');
-  assert.ok(c.sections.some(section => section.id === c.items[1].sectionId));
-  // orphan sectionId (section deleted) gets redistributed
-  const orphan = C.seedInitialSections([{ key: 'x.mp4', sectionId: 'gone' }], [{ id: 'mine', nameFa: 'بخش من' }], {});
-  assert.ok(orphan.sections.some(section => section.id === orphan.items[0].sectionId));
-  // once the admin has saved (sectionsSeeded), seeding never applies again
-  const d = C.seedInitialSections(items, [], { sectionsSeeded: true });
-  assert.equal(d.sections.length, 0);
-  assert.ok(d.items.every(item => !item.sectionId));
-  // no videos -> untouched
-  assert.equal(C.seedInitialSections([], [], {}).sections.length, 0);
+  assert.equal(c.items[1].sectionId, 'mine');
+  // orphan sectionId (section deleted) gets redistributed into an existing section
+  const orphan = C.seedInitialSections([{ key: 'x.mp4', sectionId: 'gone' }], [{ id: 'mine', nameFa: 'بخش من' }], { sectionsSeeded: true });
+  assert.equal(orphan.items[0].sectionId, 'mine');
   // distribution is roughly even for numbered keys
   const many = C.seedInitialSections(Array.from({ length: 106 }, (_, i) => ({ key: `${i + 1}.mp4` })), [], {});
   const counts = {};
   for (const item of many.items) counts[item.sectionId] = (counts[item.sectionId] || 0) + 1;
   assert.ok(Object.values(counts).every(count => count >= 10), JSON.stringify(counts));
+});
+
+test('every non-hidden video always belongs to a section; hidden videos are left alone', () => {
+  const sections = [{ id: 's1', nameFa: 'یک' }, { id: 's2', nameFa: 'دو' }];
+  const items = [{ key: 'a.mp4' }, { key: 'b.mp4', sectionId: 's2' }, { key: 'c.mp4', hidden: true }, { key: 'd.mp4', sectionId: 'gone' }];
+  const out = C.seedInitialSections(items, sections, { sectionsSeeded: true, layoutVersion: 2 });
+  assert.ok(['s1', 's2'].includes(out.items[0].sectionId));
+  assert.equal(out.items[1].sectionId, 's2');
+  assert.equal(out.items[2].sectionId, undefined); // hidden: not force-assigned
+  assert.ok(['s1', 's2'].includes(out.items[3].sectionId));
+  // seeded + no sections (owner deleted them all): nothing is recreated
+  const d = C.seedInitialSections([{ key: 'a.mp4' }], [], { sectionsSeeded: true });
+  assert.equal(d.sections.length, 0);
+  assert.equal(d.items[0].sectionId, undefined);
+  // no videos -> untouched
+  assert.equal(C.seedInitialSections([], [], {}).sections.length, 0);
+});
+
+test('migration v2 removes the default fourth section and moves its videos to the third', () => {
+  const sections = [
+    { id: 'u1', nameFa: 'تولید محتوا' },
+    { id: 'default-section-2', nameFa: 'موشن گرافیک' },
+    { id: 'default-section-3', nameFa: 'بخش سوم' },
+    { id: 'default-section-4', nameFa: 'بخش چهارم' }
+  ];
+  const items = [{ key: 'a.mp4', sectionId: 'default-section-4' }, { key: 'b.mp4', sectionId: 'u1' }];
+  const out = C.seedInitialSections(items, sections, { sectionsSeeded: true });
+  assert.deepEqual(out.sections.map(section => section.id), ['u1', 'default-section-2', 'default-section-3']);
+  assert.equal(out.items[0].sectionId, 'default-section-3');
+  assert.equal(out.items[1].sectionId, 'u1');
+  // once layoutVersion=2 is persisted the migration never reapplies
+  const again = C.seedInitialSections(items, sections, { sectionsSeeded: true, layoutVersion: 2 });
+  assert.equal(again.sections.length, 4);
+  assert.equal(again.items[0].sectionId, 'default-section-4');
+});
+
+test('profile defaults merge under saved profile values', () => {
+  const fresh = C.normalizeState({});
+  assert.equal(fresh.settings.profile.name, 'حسین مدق');
+  assert.ok(fresh.settings.profile.about.length > 0);
+  const saved = C.normalizeState({ settings: { profile: { about: 'درباره من', instagram: '@me' } } });
+  assert.equal(saved.settings.profile.about, 'درباره من');
+  assert.equal(saved.settings.profile.instagram, '@me');
+  assert.equal(saved.settings.profile.email, 'hnmodeq@gmail.com'); // default kept
 });
 
 test('api exposes codec probe and HEVC-to-H264 transcode', () => {

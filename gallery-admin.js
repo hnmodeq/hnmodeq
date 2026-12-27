@@ -49,7 +49,7 @@
     if (saving || !isDirty) return;
     saving = true; updateSaveBar();
     const payload = clone(state);
-    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true };
+    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2 };
     try {
       const saved = await D.saveState(payload);
       serverState = saved; state = clone(saved); savedJson = JSON.stringify(state);
@@ -79,9 +79,13 @@
   function chip(item) {
     const el = document.createElement('div');
     el.className = 'video-chip'; el.draggable = true; el.dataset.key = item.key;
+    if (item.hidden) el.classList.add('is-hidden');
     const poster = C.posterFor(item);
-    const options = [`<option value="">بدون بخش</option>`, ...sections().map(section => `<option value="${esc(section.id)}"${item.sectionId === section.id ? ' selected' : ''}>${esc(section.nameFa || 'بخش بدون نام')}</option>`)].join('');
-    el.innerHTML = `<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><span class="chip-row"><select class="move-select" aria-label="انتقال به بخش">${options}</select>${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>`;
+    const secs = sections();
+    const options = secs.length
+      ? secs.map(section => `<option value="${esc(section.id)}"${item.sectionId === section.id ? ' selected' : ''}>${esc(section.nameFa || 'بخش بدون نام')}</option>`).join('')
+      : '<option value="">بدون بخش</option>';
+    el.innerHTML = `${item.hidden ? '<span class="chip-hidden-badge">مخفی</span>' : ''}<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><span class="chip-row"><select class="move-select" aria-label="انتقال به بخش">${options}</select>${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn" data-hide>${item.hidden ? 'نمایش' : 'مخفی'}</button><button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>`;
     el.addEventListener('mousedown', event => { if (event.target.matches('input, select, button, textarea')) el.draggable = false; });
     el.addEventListener('mouseup', () => { el.draggable = true; });
     el.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', item.key); event.dataTransfer.effectAllowed = 'move'; el.classList.add('is-dragging'); });
@@ -97,8 +101,8 @@
       <label>نام بخش (انگلیسی)<input class="sec-name-en" value="${esc(section.nameEn || '')}" placeholder="MOTION GRAPHICS" dir="ltr" maxlength="80"></label>
       <label class="sec-desc-label">توضیحات بخش<textarea class="sec-desc" rows="2" maxlength="400" placeholder="توضیح کوتاه این بخش…">${esc(section.description || '')}</textarea></label>
       <div class="section-actions">
-        <button type="button" class="button button--secondary button--small" data-sec-up aria-label="بالا بردن بخش" ${index === 0 ? 'disabled' : ''}>↑</button>
-        <button type="button" class="button button--secondary button--small" data-sec-down aria-label="پایین بردن بخش" ${index === sections().length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="button button--secondary button--small" data-sec-up aria-label="انتقال بخش به بالا" ${index === 0 ? 'disabled' : ''}>↑ انتقال به بالا</button>
+        <button type="button" class="button button--secondary button--small" data-sec-down aria-label="انتقال بخش به پایین" ${index === sections().length - 1 ? 'disabled' : ''}>↓ انتقال به پایین</button>
         <button type="button" class="button button--danger button--small" data-sec-delete>حذف بخش</button>
         <span class="sec-count">${fa(own.length)} ویدیو</span>
       </div>
@@ -118,6 +122,14 @@
     const img = $('#brand-preview'), mark = $('#brand-preview-mark'), remove = $('#brand-remove-img');
     if (settings.brandImage) { img.src = settings.brandImage; img.hidden = false; mark.hidden = true; remove.hidden = false; }
     else { img.hidden = true; mark.hidden = false; remove.hidden = true; }
+  }
+  const PROFILE_FIELDS = [['profile-name', 'name'], ['profile-job', 'jobTitle'], ['profile-about', 'about'], ['profile-email', 'email'], ['profile-phone', 'phone'], ['profile-instagram', 'instagram'], ['profile-linkedin', 'linkedin'], ['profile-telegram', 'telegram'], ['profile-website', 'website']];
+  function renderProfileSettings() {
+    const profile = (state.settings && state.settings.profile) || {};
+    for (const [id, key] of PROFILE_FIELDS) {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = profile[key] || '';
+    }
   }
   function renderPlayerSettings() {
     const settings = state.settings || {};
@@ -139,7 +151,7 @@
     const wrap = $('#sections');
     wrap.replaceChildren();
     secs.forEach((section, index) => wrap.append(sectionBlock(section, index, list.filter(item => item.sectionId === section.id))));
-    renderBrand(); renderPlayerSettings();
+    renderBrand(); renderPlayerSettings(); renderProfileSettings();
   }
 
   // Move a chip visually into its new zone right away (no re-render,
@@ -167,10 +179,23 @@
     chipEl.classList.remove('chip-arrived'); void chipEl.offsetWidth; chipEl.classList.add('chip-arrived');
     return true;
   }
+  function autoAssignSectionId(key) {
+    if (!sections().length) return null;
+    const item = items.find(value => value.key === key);
+    if (!item) return null;
+    const seeded = C.seedInitialSections([{ ...item, sectionId: null, hidden: false }], sections(), { ...state.settings, layoutVersion: 2 });
+    return seeded.items[0]?.sectionId || null;
+  }
   function moveToDraft(key, sectionId) {
     const item = items.find(value => value.key === key);
     if (!item) return;
-    const target = sectionId || null;
+    let target = sectionId || null;
+    if (!target) {
+      // No video may stay section-less: dropping on the pool places
+      // it into a section automatically (use «مخفی» to hide instead).
+      target = autoAssignSectionId(key);
+      if (target) toast('ویدیو داخل یک بخش قرار گرفت.');
+    }
     if ((state.items[key]?.sectionId || null) === target && !item.hidden) return;
     state.items[key] = { ...(state.items[key] || {}), sectionId: target, hidden: false };
     if (moveChipDom(key, target)) updateZoneMeta();
@@ -196,8 +221,16 @@
     if (!section || !confirm(`بخش «${section.nameFa || ''}» حذف شود؟ ویدیوهای داخل آن حذف نمی‌شوند و بدون بخش می‌شوند.`)) return;
     state.sections = state.sections.filter(value => value.id !== id);
     for (const key of Object.keys(state.items || {})) if (state.items[key]?.sectionId === id) state.items[key] = { ...state.items[key], sectionId: null };
+    applySeedToDraft();
     render(); markDirty();
     toast('بخش حذف شد؛ برای اعمال روی سایت ذخیره کنید.');
+  }
+  function toggleHide(key) {
+    const item = items.find(value => value.key === key);
+    if (!item) return;
+    state.items[key] = { ...(state.items[key] || {}), hidden: !item.hidden };
+    render(); markDirty();
+    toast(item.hidden ? 'ویدیو دوباره نمایش داده می‌شود؛ برای اعمال ذخیره کنید.' : 'ویدیو از صفحهٔ اصلی مخفی شد؛ برای اعمال ذخیره کنید.');
   }
   async function deleteVideo(key) {
     const item = items.find(value => value.key === key);
@@ -240,7 +273,7 @@
     return window.GalleryBlobUpload(pathname, file, { access: 'public', handleUploadUrl: '/api/gallery', multipart: !poster && file.size > 20 * 1024 * 1024, headers: { Authorization: `Bearer ${current.token}` }, contentType: file.type || undefined, onUploadProgress: value => { if (progress) progress(value.percentage || 0); } });
   }
   function openUpload() {
-    modal('آپلود ویدیو', `<form id="upload-form" class="editor-form"><label>فایل ویدیو<input name="video" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" required></label><label>عنوان (اختیاری)<input name="title" maxlength="160" placeholder="عنوان دلخواه"></label><p class="editor-hint">ویدیو بعد از آپلود در بخش «همه ویدیوها» قرار می‌گیرد؛ با کشیدن آن را داخل یک بخش بیندازید و در پایان «ذخیره و اعمال» را بزنید.</p><progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress><p id="editor-error" class="form-error" hidden></p><div class="editor-actions"><button type="button" class="button button--secondary" data-cancel>انصراف</button><button type="submit" class="button button--primary">آپلود</button></div></form>`);
+    modal('آپلود ویدیو', `<form id="upload-form" class="editor-form"><label>فایل ویدیو<input name="video" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" required></label><label>عنوان (اختیاری)<input name="title" maxlength="160" placeholder="عنوان دلخواه"></label><p class="editor-hint">ویدیو بعد از آپلود خودکار داخل یک بخش قرار می‌گیرد؛ می‌توانید آن را با کشیدن به بخش دیگری منتقل کنید و در پایان «ذخیره و اعمال» را بزنید.</p><progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress><p id="editor-error" class="form-error" hidden></p><div class="editor-actions"><button type="button" class="button button--secondary" data-cancel>انصراف</button><button type="submit" class="button button--primary">آپلود</button></div></form>`);
     $('#upload-form').addEventListener('submit', async event => {
       event.preventDefault();
       const form = event.currentTarget, file = form.elements.video.files[0];
@@ -251,6 +284,7 @@
         const key = result.pathname || result.url;
         inventory = [{ key, pathname: key, url: result.url, contentType: file.type, uploadedAt: new Date().toISOString(), size: file.size }, ...inventory.filter(value => C.keyOf(value) !== key)];
         state.items[key] = { title: form.elements.title.value.trim() || C.titleFromPath(file.name), src: result.url, pathname: key, manual: true, blob: true, uploadedAt: new Date().toISOString(), hidden: false, removed: false, sectionId: null };
+        applySeedToDraft();
         render(); markDirty(); close();
         toast('ویدیو آپلود شد؛ آن را به یک بخش بکشید و ذخیره کنید.');
         D.transcodeBlob(key).then(result2 => toast(result2.skipped ? 'ویدیو آپلود شد (از قبل سازگار بود).' : 'ویدیو آپلود و بهینه‌سازی شد.')).catch(() => toast('ویدیو آپلود شد اما بهینه‌سازی خودکار ناموفق بود؛ از دکمه بهینه‌سازی استفاده کنید.'));
@@ -288,6 +322,10 @@
   $('#discard-btn').addEventListener('click', discardChanges);
   $('#brand-fa').addEventListener('input', event => { state.settings.brandFa = event.target.value; markDirty(); });
   $('#brand-en').addEventListener('input', event => { state.settings.brandEn = event.target.value; markDirty(); });
+  for (const [id, key] of PROFILE_FIELDS) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => { state.settings.profile = { ...(state.settings.profile || {}), [key]: el.value }; markDirty(); });
+  }
   $('#brand-remove-img').addEventListener('click', () => { state.settings.brandImage = ''; renderBrand(); markDirty(); });
   $('#brand-file').addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
@@ -336,6 +374,8 @@
       else moveSection(id, sectionButton.hasAttribute('data-sec-up') ? -1 : 1);
       return;
     }
+    const hideButton = event.target.closest('[data-hide]');
+    if (hideButton) { const key = hideButton.closest('.video-chip')?.dataset.key; if (key) toggleHide(key); return; }
     const transcodeButton = event.target.closest('[data-transcode]');
     if (transcodeButton) { const key = transcodeButton.closest('.video-chip')?.dataset.key; if (key) transcodeOne(key, transcodeButton); return; }
     const removeButton = event.target.closest('.chip-remove');

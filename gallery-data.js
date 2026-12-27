@@ -72,15 +72,31 @@
   async function saveState(data) {
     const current = session();
     if (!isOwner(current)) throw new Error('برای ادامه ابتدا وارد حساب مالک شوید.');
-    try {
-      const value = await apiRequest('/api/gallery', { method: 'POST', token: current.token, timeout: 20000, body: { action: 'state', data, baseRevision: revision } });
+    const post = baseRevision => apiRequest('/api/gallery', { method: 'POST', token: current.token, timeout: 20000, body: { action: 'state', data, baseRevision } });
+    const finish = value => {
       revision = Number(value.revision) || revision + 1;
       const normalized = core().normalizeState(value.data || data);
       cacheLocal(normalized);
       return normalized;
+    };
+    try {
+      return finish(await post(revision));
     } catch (error) {
-      if (error.status === 409) throw new Error('تغییرات در پنجره‌ای دیگر ذخیره شده است. صفحه را تازه کنید و دوباره تلاش کنید.');
-      throw error;
+      if (error.status !== 409) throw error;
+      // The known revision is stale (saved from another window, or the
+      // initial load fell back before Blob state existed). Refresh the
+      // revision and retry once with the same payload instead of
+      // failing the owner's edit; only a second conflict surfaces.
+      try {
+        const latest = await apiRequest('/api/gallery?state=1', { cache: 'no-store', timeout: 12000 });
+        if (latest && latest.data) revision = Number(latest.revision) || revision;
+      } catch { /* keep the old revision; the retry below decides */ }
+      try {
+        return finish(await post(revision));
+      } catch (retryError) {
+        if (retryError.status === 409) throw new Error('تغییرات در پنجره‌ای دیگر ذخیره شده است. صفحه را تازه کنید و دوباره تلاش کنید.');
+        throw retryError;
+      }
     }
   }
 

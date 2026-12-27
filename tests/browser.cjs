@@ -71,26 +71,28 @@ const C = require('../gallery-core.js');
   await admin.locator('#login-password').fill('password'); // local dev credentials (admin / password)
   await admin.locator('#login-form button[type=submit]').click();
   await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('.section-block');
-  // seeded starter layout: 4 default sections, every video distributed, save bar clean
-  assert.equal(await admin.locator('.section-block').count(), 4);
+  // seeded starter layout: 3 default sections, every video distributed, save bar clean
+  assert.equal(await admin.locator('.section-block').count(), 3);
   assert.equal(await admin.locator('#pool .video-chip').count(), 0);
   assert.equal(await admin.locator('.video-chip').count(), 11);
   assert.equal(await admin.locator('#save-btn').isDisabled(), true);
   assert.equal(await admin.locator('#discard-btn').isDisabled(), true);
   assert.equal(await admin.locator('#transcode-all').count(), 1);
-  // drag & drop: the chip visibly moves into the pool BEFORE any save
+  // drag & drop: the chip visibly lands in the target section BEFORE any save
   const draggedKey = await admin.locator('.section-block').first().locator('.video-chip').first().getAttribute('data-key');
-  await admin.evaluate(key => {
+  const dropSectionId = await admin.locator('.section-block').nth(1).getAttribute('data-section-id');
+  await admin.evaluate(({ key, id }) => {
     const chip = document.querySelector(`.video-chip[data-key="${key}"]`);
-    const zone = document.querySelector('#pool');
+    const zone = document.querySelector(`.section-videos[data-section="${id}"]`);
     const dt = new DataTransfer();
     chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
     zone.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     chip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
-  }, draggedKey);
-  await admin.waitForFunction(key => document.querySelector(`#pool .video-chip[data-key="${key}"]`), draggedKey, { timeout: 5000 });
-  assert.equal(await admin.locator('#pool .video-chip').count(), 1);
+  }, { key: draggedKey, id: dropSectionId });
+  await admin.waitForFunction(({ key, id }) => document.querySelector(`.section-videos[data-section="${id}"] .video-chip[data-key="${key}"]`), { key: draggedKey, id: dropSectionId }, { timeout: 5000 });
+  assert.equal(await admin.locator('#pool .video-chip').count(), 0);
+  assert.equal(await admin.locator('.video-chip').count(), 11);
   assert.equal(await admin.locator('#save-btn').isDisabled(), false);
   assert.equal(await stateJson(), null); // nothing persisted yet
   await admin.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-admin.png'), fullPage: true });
@@ -109,10 +111,11 @@ const C = require('../gallery-core.js');
   await admin.waitForFunction(() => document.querySelector('#save-btn').disabled === true, null, { timeout: 15000 });
   const savedState = await stateJson();
   assert.equal(savedState.data.items[movedKey].sectionId, targetId);
+  assert.equal(savedState.data.settings.layoutVersion, 2);
   // homepage now shows the seeded sections with all 11 videos
   await page.goto(`${base}/`, { waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.gallery-card').count(), 11);
-  assert.equal(await page.locator('.gallery-section').count(), 4);
+  assert.equal(await page.locator('.gallery-section').count(), 3);
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-sections-home.png'), fullPage: true });
   // brand titles: draft edit + single save
   await admin.goto(`${base}/admin`, { waitUntil: 'networkidle' });
@@ -127,22 +130,46 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#brand-en').textContent(), 'TEST BRAND');
   // player settings via the same save button
   await admin.locator('#set-loop').check();
+  await admin.locator('#set-columns').selectOption('6');
   await admin.locator('#save-btn').click();
-  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.loop === true; }, null, { timeout: 15000 });
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.loop === true && v.data?.settings?.columns === 6; }, null, { timeout: 15000 });
+  // resume sidebar: draft edit + save, then visible on the homepage right column
+  await admin.locator('#profile-about').fill('درباره تست رزومه');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.about === 'درباره تست رزومه'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('#profile-sidebar').isVisible(), true);
+  assert.ok((await page.locator('#profile-sidebar').textContent()).includes('درباره تست رزومه'));
+  await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-profile.png'), fullPage: true });
   // add a section (draft) and save
   await admin.locator('#add-section').click();
-  await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 5, null, { timeout: 5000 });
-  await admin.locator('#save-btn').click();
-  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 5; }, null, { timeout: 15000 });
-  // delete the first section: its videos return to the pool (draft), then save
-  const firstSectionVideos = await admin.locator('.section-block').first().locator('.video-chip').count();
-  await admin.locator('[data-sec-delete]').first().click();
   await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });
-  assert.equal(await admin.locator('#pool .video-chip').count(), firstSectionVideos);
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 4; }, null, { timeout: 15000 });
+  // reorder sections with the down button (draft), then save
+  const firstSectionId = await admin.locator('.section-block').first().getAttribute('data-section-id');
+  const secondSectionId = await admin.locator('.section-block').nth(1).getAttribute('data-section-id');
+  await admin.locator('[data-sec-down]').first().click();
+  await admin.waitForFunction(id => document.querySelector('.section-block')?.dataset.sectionId === id, secondSectionId, { timeout: 5000 });
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async id => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.[1]?.id === id; }, firstSectionId, { timeout: 15000 });
+  // delete the first section: its videos return to the pool (draft), then save
+  await admin.locator('[data-sec-delete]').first().click();
+  await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 3, null, { timeout: 5000 });
+  assert.equal(await admin.locator('#pool .video-chip').count(), 0); // its videos were redistributed, never section-less
+  assert.equal(await admin.locator('.video-chip').count(), 11);
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 3; }, null, { timeout: 15000 });
+  // hide a video: draft flag, save, gone from the public gallery
+  const hiddenKey = await admin.locator('.section-block').first().locator('.video-chip').first().getAttribute('data-key');
+  await admin.locator(`.video-chip[data-key="${hiddenKey}"] [data-hide]`).click();
+  await admin.waitForFunction(key => document.querySelector(`.video-chip[data-key="${key}"]`)?.classList.contains('is-hidden'), hiddenKey, { timeout: 5000 });
+  assert.equal(await admin.locator('#save-btn').isDisabled(), false);
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async key => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.items?.[key]?.hidden === true; }, hiddenKey, { timeout: 15000 });
   // homepage still plays
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.gallery-card').count(), 10); // the hidden video is not public
   assert.equal(await page.locator('.gallery-card .card-preview').count(), 0);
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });

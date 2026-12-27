@@ -6,7 +6,7 @@
   let activeKey = '', opener = null, resizeFrame = 0, loadToken = 0, errorRetried = false;
   const grid = $('#gallery-grid'), dialog = $('#video-dialog'), player = $('#gallery-video');
 
-  function columns() { const width = grid.clientWidth; const wanted = Number(state.settings.columns) || 5; if (width < 620) return 2; if (width < 850) return Math.min(wanted, 3); if (width < 1120) return Math.min(wanted, 4); return Math.max(2, Math.min(6, wanted)); }
+  function columns() { const width = grid.clientWidth; const wanted = Number(state.settings.columns) || 5; if (width < 560) return 2; if (width < 780) return Math.min(wanted, 3); if (width < 1020) return Math.min(wanted, 4); return Math.max(2, Math.min(6, wanted)); }
   function layout() { if (grid.clientWidth) grid.style.setProperty('--columns', columns()); }
   function scheduleLayout() { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(layout); }
   function params() { const p = new URLSearchParams(location.search); return { video: p.get('video') || '' }; }
@@ -39,6 +39,41 @@
       else { avatar.hidden = true; mark.hidden = false; }
     }
   }
+  function profileHref(kind, value) {
+    const text = C.safe(value);
+    if (!text) return '';
+    if (/^https?:\/\//i.test(text)) return text;
+    if (kind === 'instagram') return `https://instagram.com/${text.replace(/^@/, '')}`;
+    if (kind === 'linkedin') return `https://www.linkedin.com/in/${text.replace(/^\//, '')}`;
+    if (kind === 'telegram') return `https://t.me/${text.replace(/^@/, '')}`;
+    if (kind === 'website') return `https://${text}`;
+    return '';
+  }
+  function renderProfile() {
+    const aside = $('#profile-sidebar');
+    if (!aside) return;
+    const profile = (state.settings && state.settings.profile) || {};
+    const name = C.safe(profile.name), job = C.safe(profile.jobTitle), about = C.safe(profile.about);
+    const contacts = [];
+    const email = C.safe(profile.email);
+    if (email) contacts.push({ label: 'ایمیل', href: `mailto:${email}`, text: email, ltr: true, external: false });
+    for (const [kind, label] of [['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت']]) {
+      const href = profileHref(kind, profile[kind]);
+      if (href) contacts.push({ label, href, text: C.safe(profile[kind]), ltr: true, external: true });
+    }
+    const phone = C.safe(profile.phone);
+    if (phone) contacts.push({ label: 'موبایل', href: `tel:${phone.replace(/[\s-]/g, '')}`, text: phone, ltr: true, external: false });
+    if (!name && !job && !about && !contacts.length) { aside.hidden = true; aside.innerHTML = ''; return; }
+    const avatar = C.safe(state.settings.brandImage);
+    aside.innerHTML = `${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : ''}`
+      + `${name ? `<h2 class="profile-name">${C.esc(name)}</h2>` : ''}`
+      + `${job ? `<p class="profile-job">${C.esc(job)}</p>` : ''}`
+      + `${about ? `<p class="profile-about">${C.esc(about)}</p>` : ''}`
+      + `${contacts.length ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span><a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a></li>`).join('')}</ul>` : ''}`
+      + `<a class="profile-full" href="/home">مشاهده رزومه کامل ↗</a>`;
+    aside.hidden = false;
+  }
+
   function render() {
     const sections = sectionsView;
     grid.classList.toggle('gallery-grid', !sections.length);
@@ -90,7 +125,7 @@
     items = C.mergeVideos(inventory, state);
     const seeded = C.seedInitialSections(items, state.sections, state.settings);
     items = seeded.items; sectionsView = seeded.sections;
-    applyBrand();
+    applyBrand(); renderProfile();
     render();
     const initial = params(); if (initial.video) openVideo(initial.video, null, true);
   }
