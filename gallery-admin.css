@@ -75,3 +75,12 @@
   .player-settings{grid-template-columns:1fr}
   .video-chip{width:calc(50% - 6px)}
 }
+.save-bar{position:sticky;bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;z-index:30;box-shadow:0 14px 34px #00000070;margin-bottom:0}
+.save-status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#c9c2e0}
+.save-status i{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80;flex:none}
+.save-status.is-dirty{color:#fcd34d}
+.save-status.is-dirty i{background:#f59e0b;box-shadow:0 0 8px #f59e0b}
+.save-actions{display:flex;gap:8px;flex-wrap:wrap}
+#save-btn:disabled,#discard-btn:disabled{opacity:.45;cursor:not-allowed}
+.video-chip.chip-arrived{animation:chip-arrive .35s ease}
+@keyframes chip-arrive{from{transform:scale(.9);border-color:#e879f9;background:#e879f91f}to{transform:scale(1)}}

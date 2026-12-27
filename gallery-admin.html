@@ -34,7 +34,7 @@
       <section class="admin-panel" id="pool-panel">
         <div class="pool-head">
           <div><h2>همه ویدیوها</h2><p id="inventory-status">در حال دریافت فهرست ویدیوها…</p></div>
-          <p class="pool-hint">ویدیو را بگیرید و داخل یک بخش رها کنید. ویدیوهای بدون بخش در صفحهٔ اول نمایش داده نمی‌شوند.</p>
+          <p class="pool-hint">ویدیو را بگیرید و داخل بخش موردنظر رها کنید؛ جابه‌جایی فوری انجام می‌شود و بعد از زدن «ذخیره و اعمال» در پایین صفحه، در سایت نمایش داده می‌شود. ویدیوهای بدون بخش در صفحهٔ اول نمایش داده نمی‌شوند.</p>
         </div>
         <div id="pool" class="video-pool dropzone" data-section=""></div>
         <p id="pool-empty" class="pool-empty" hidden>همهٔ ویدیوها داخل بخش‌ها هستند.</p>
@@ -45,7 +45,7 @@
 
       <section class="admin-panel" id="brand-panel">
         <h2>تصویر و عنوان بالای صفحه</h2>
-        <p class="panel-hint">عکس پروفایل، عنوان فارسی و عنوان انگلیسی سربرگ سایت.</p>
+        <p class="panel-hint">عکس پروفایل، عنوان فارسی و عنوان انگلیسی سربرگ سایت. تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه در سایت اعمال می‌شوند.</p>
         <div class="brand-edit">
           <img id="brand-preview" class="brand-preview" alt="" hidden>
           <span id="brand-preview-mark" class="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M8 4.5h10.5A4.5 4.5 0 0 1 23 9v10a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 19V9A4.5 4.5 0 0 1 8 4.5Z" stroke="currentColor" stroke-width="1.7"/><path d="m11 9 7 5-7 5V9Z" fill="currentColor"/></svg></span>
@@ -54,7 +54,7 @@
           <label>تصویر پروفایل<input id="brand-file" type="file" accept="image/*"></label>
           <span class="brand-actions">
             <button type="button" id="brand-remove-img" class="button button--secondary" hidden>حذف عکس</button>
-            <button type="button" id="brand-save" class="button button--primary">ذخیره عنوان و تصویر</button>
+            
           </span>
         </div>
       </section>
@@ -67,8 +67,16 @@
           <label><input type="checkbox" id="set-loop"> تکرار خودکار ویدیو در پخش‌کننده</label>
           <label><input type="checkbox" id="set-muted"> شروع پخش‌کننده بدون صدا</label>
         </div>
-        <button type="button" id="player-save" class="button button--primary">ذخیره تنظیمات</button>
+        <p class="panel-hint">تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه اعمال می‌شوند.</p>
       </section>
+
+      <div id="save-bar" class="save-bar admin-panel">
+        <span id="save-status" class="save-status"><i></i><span>همه تغییرات ذخیره شده است</span></span>
+        <span class="save-actions">
+          <button type="button" id="discard-btn" class="button button--secondary" disabled>بازگردانی تغییرات</button>
+          <button type="button" id="save-btn" class="button button--primary" disabled>ذخیره و اعمال تغییرات</button>
+        </span>
+      </div>
     </div>
   </main>
 

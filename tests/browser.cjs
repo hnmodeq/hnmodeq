@@ -31,8 +31,9 @@ const C = require('../gallery-core.js');
   const assertPortrait = boxes => { assert.ok(boxes.length); for (const box of boxes) { assert.ok(box.width > 0 && box.height > 0); assert.ok(Math.abs(box.ratio - 9 / 16) < .015, `Expected 9:16, got ${box.width}x${box.height}`); } };
   assertPortrait(await portrait(page.locator('.gallery-card')));
   assert.equal(await page.locator('.gallery-card').first().evaluate(el => el.matches(':hover')), false);
+  const firstCardLabel = await page.locator('.gallery-card').first().getAttribute('aria-label');
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');
-  assert.equal(await page.locator('#video-dialog').getAttribute('aria-label'), 'پخش ویدیو: پارالاکس ۲.۵بعدی');
+  assert.equal(await page.locator('#video-dialog').getAttribute('aria-label'), firstCardLabel);
   assert.equal(await page.locator('#video-dialog aside, #video-dialog .video-nav, #video-dialog #share-video').count(), 0);
   assert.equal(await page.locator('#video-dialog video').count(), 1);
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.controls && video.playsInline), true);
@@ -61,7 +62,7 @@ const C = require('../gallery-core.js');
   
   const admin = await context.newPage(); admin.on('pageerror', error => errors.push(error.message)); admin.on('dialog', d => d.accept());
   const stateJson = async () => { const r = await fetch(`${base}/api/gallery?state=1`); return r.ok ? r.json() : null; };
-  await admin.goto(`${base}/gallery-admin`, { waitUntil: 'networkidle' });
+  await admin.goto(`${base}/admin`, { waitUntil: 'networkidle' });
   assert.equal(await admin.locator('#login-panel').isVisible(), true);
   assert.equal(await admin.locator('#login-email, #signup, [data-tab]').count(), 0);
   await admin.locator('#login-username').fill('admin'); await admin.locator('#login-password').fill('wrong-pass');
@@ -69,49 +70,78 @@ const C = require('../gallery-core.js');
   await admin.waitForSelector('#login-error:not([hidden])');
   await admin.locator('#login-password').fill('password'); // local dev credentials (admin / password)
   await admin.locator('#login-form button[type=submit]').click();
-  await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('#pool .video-chip');
-  assert.equal(await admin.locator('#pool .video-chip').count(), 11);
+  await admin.waitForSelector('#admin-workspace:not([hidden])'); await admin.waitForSelector('.section-block');
+  // seeded starter layout: 4 default sections, every video distributed, save bar clean
+  assert.equal(await admin.locator('.section-block').count(), 4);
+  assert.equal(await admin.locator('#pool .video-chip').count(), 0);
+  assert.equal(await admin.locator('.video-chip').count(), 11);
+  assert.equal(await admin.locator('#save-btn').isDisabled(), true);
+  assert.equal(await admin.locator('#discard-btn').isDisabled(), true);
   assert.equal(await admin.locator('#transcode-all').count(), 1);
-  await admin.locator('#add-section').click();
-  await admin.waitForSelector('.section-block');
-  await admin.locator('.sec-name-fa').fill('بخش تست');
-  await admin.locator('.sec-name-en').fill('TEST SECTION');
-  await admin.locator('.sec-desc').fill('توضیح بخش تست');
-  await admin.locator('.sec-desc').blur();
-  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 1 && v.data.sections[0].nameFa === 'بخش تست' && v.data.sections[0].description === 'توضیح بخش تست'; }, null, { timeout: 15000 });
-  const sectionId = (await stateJson()).data.sections[0].id;
-  await admin.evaluate(() => {
-    const chip = document.querySelector('#pool .video-chip');
-    const zone = document.querySelector('.section-videos.dropzone');
+  // drag & drop: the chip visibly moves into the pool BEFORE any save
+  const draggedKey = await admin.locator('.section-block').first().locator('.video-chip').first().getAttribute('data-key');
+  await admin.evaluate(key => {
+    const chip = document.querySelector(`.video-chip[data-key="${key}"]`);
+    const zone = document.querySelector('#pool');
     const dt = new DataTransfer();
     chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
     zone.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     chip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
-  });
-  await admin.waitForSelector('.section-videos .video-chip');
-  assert.equal(await admin.locator('.section-videos .video-chip').count(), 1);
-  assert.equal(await admin.locator('#pool .video-chip').count(), 10);
-  await admin.locator('#pool .video-chip .move-select').first().selectOption(sectionId);
-  await admin.waitForFunction(() => document.querySelectorAll('.section-videos .video-chip').length === 2, null, { timeout: 15000 });
+  }, draggedKey);
+  await admin.waitForFunction(key => document.querySelector(`#pool .video-chip[data-key="${key}"]`), draggedKey, { timeout: 5000 });
+  assert.equal(await admin.locator('#pool .video-chip').count(), 1);
+  assert.equal(await admin.locator('#save-btn').isDisabled(), false);
+  assert.equal(await stateJson(), null); // nothing persisted yet
   await admin.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-admin.png'), fullPage: true });
-  await page.goto(`${base}/`, { waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-section .gallery-card');
-  assert.equal(await page.locator('.gallery-section').count(), 1);
-  assert.equal(await page.locator('.section-name').first().textContent(), 'بخش تست');
-  assert.equal(await page.locator('.gallery-section .gallery-card').count(), 2);
+  // discard brings the chip back and cleans the save bar
+  await admin.locator('#discard-btn').click();
+  await admin.waitForFunction(key => document.querySelector(`.section-videos .video-chip[data-key="${key}"]`), draggedKey, { timeout: 5000 });
+  assert.equal(await admin.locator('#pool .video-chip').count(), 0);
+  assert.equal(await admin.locator('#save-btn').isDisabled(), true);
+  // move via the section select (touch fallback), then save once
+  const movedKey = await admin.locator('.section-block').first().locator('.video-chip').first().getAttribute('data-key');
+  const targetId = await admin.locator('.section-block').nth(1).getAttribute('data-section-id');
+  await admin.locator(`.video-chip[data-key="${movedKey}"] .move-select`).selectOption(targetId);
+  await admin.waitForFunction(({ key, id }) => document.querySelector(`.section-videos[data-section="${id}"] .video-chip[data-key="${key}"]`), { key: movedKey, id: targetId }, { timeout: 5000 });
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(({ key, id }) => { const el = document.querySelector(`.video-chip[data-key="${key}"]`); return el && el.closest(`.section-videos[data-section="${id}"]`); }, { key: movedKey, id: targetId }, { timeout: 5000 });
+  await admin.waitForFunction(() => document.querySelector('#save-btn').disabled === true, null, { timeout: 15000 });
+  const savedState = await stateJson();
+  assert.equal(savedState.data.items[movedKey].sectionId, targetId);
+  // homepage now shows the seeded sections with all 11 videos
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.gallery-card').count(), 11);
+  assert.equal(await page.locator('.gallery-section').count(), 4);
+  await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-sections-home.png'), fullPage: true });
+  // brand titles: draft edit + single save
+  await admin.goto(`${base}/admin`, { waitUntil: 'networkidle' });
+  await admin.waitForSelector('#admin-workspace:not([hidden])');
   await admin.locator('#brand-fa').fill('برند تست');
   await admin.locator('#brand-en').fill('TEST BRAND');
-  await admin.locator('#brand-save').click();
+  assert.equal(await admin.locator('#save-btn').isDisabled(), false);
+  await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.brandFa === 'برند تست'; }, null, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('#brand-fa').textContent(), 'برند تست');
   assert.equal(await page.locator('#brand-en').textContent(), 'TEST BRAND');
+  // player settings via the same save button
   await admin.locator('#set-loop').check();
-  await admin.locator('#player-save').click();
+  await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.loop === true; }, null, { timeout: 15000 });
-  await admin.locator('[data-sec-delete]').click();
-  await admin.waitForFunction(() => document.querySelectorAll('#pool .video-chip').length === 11, null, { timeout: 15000 });
-  assert.equal(await admin.locator('.section-block').count(), 0);
+  // add a section (draft) and save
+  await admin.locator('#add-section').click();
+  await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 5, null, { timeout: 5000 });
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 5; }, null, { timeout: 15000 });
+  // delete the first section: its videos return to the pool (draft), then save
+  const firstSectionVideos = await admin.locator('.section-block').first().locator('.video-chip').count();
+  await admin.locator('[data-sec-delete]').first().click();
+  await admin.waitForFunction(() => document.querySelectorAll('.section-block').length === 4, null, { timeout: 5000 });
+  assert.equal(await admin.locator('#pool .video-chip').count(), firstSectionVideos);
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.sections?.length === 4; }, null, { timeout: 15000 });
+  // homepage still plays
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
   assert.equal(await page.locator('.gallery-card .card-preview').count(), 0);
   await page.locator('.gallery-card').first().click(); await page.waitForSelector('#video-dialog[open]');

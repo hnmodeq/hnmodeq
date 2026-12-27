@@ -73,6 +73,46 @@ test('gallery is the homepage and no hover play icon exists', () => {
   // /gallery permanently redirects to / ; /home keeps the old portfolio
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   assert.ok(vercel.redirects.some(r => r.source === '/gallery' && r.destination === '/' && r.permanent === true));
+  // admin panel lives at /admin
+  assert.ok((vercel.rewrites || []).some(r => r.source === '/admin' && r.destination === '/gallery-admin.html'));
+  const adminHtml = fs.readFileSync(path.join(root, 'gallery-admin.html'), 'utf8');
+  assert.match(adminHtml, /id="save-btn"/);
+  assert.match(adminHtml, /id="discard-btn"/);
+  assert.match(adminHtml, /id="save-status"/);
+  assert.equal(adminHtml.includes('id="brand-save"'), false);
+  assert.equal(adminHtml.includes('id="player-save"'), false);
+  const adminJs = fs.readFileSync(path.join(root, 'gallery-admin.js'), 'utf8');
+  assert.match(adminJs, /saveNow/);
+  assert.match(adminJs, /discardChanges/);
+  assert.match(adminJs, /moveChipDom/);
+});
+
+test('seeding creates four default sections and distributes unassigned videos deterministically', () => {
+  const items = Array.from({ length: 20 }, (_, i) => ({ key: `video-${i}.mp4` }));
+  const a = C.seedInitialSections(items, [], {});
+  assert.equal(a.sections.length, 4);
+  assert.ok(a.items.every(item => a.sections.some(section => section.id === item.sectionId)));
+  const b = C.seedInitialSections(items, [], {});
+  assert.deepEqual(a.items.map(item => item.sectionId), b.items.map(item => item.sectionId));
+  // existing valid assignment preserved, list topped up to four
+  const c = C.seedInitialSections([{ key: 'x.mp4', sectionId: 'mine' }, { key: 'y.mp4' }], [{ id: 'mine', nameFa: 'بخش من' }], {});
+  assert.equal(c.sections.length, 4);
+  assert.equal(c.items[0].sectionId, 'mine');
+  assert.ok(c.sections.some(section => section.id === c.items[1].sectionId));
+  // orphan sectionId (section deleted) gets redistributed
+  const orphan = C.seedInitialSections([{ key: 'x.mp4', sectionId: 'gone' }], [{ id: 'mine', nameFa: 'بخش من' }], {});
+  assert.ok(orphan.sections.some(section => section.id === orphan.items[0].sectionId));
+  // once the admin has saved (sectionsSeeded), seeding never applies again
+  const d = C.seedInitialSections(items, [], { sectionsSeeded: true });
+  assert.equal(d.sections.length, 0);
+  assert.ok(d.items.every(item => !item.sectionId));
+  // no videos -> untouched
+  assert.equal(C.seedInitialSections([], [], {}).sections.length, 0);
+  // distribution is roughly even for numbered keys
+  const many = C.seedInitialSections(Array.from({ length: 106 }, (_, i) => ({ key: `${i + 1}.mp4` })), [], {});
+  const counts = {};
+  for (const item of many.items) counts[item.sectionId] = (counts[item.sectionId] || 0) + 1;
+  assert.ok(Object.values(counts).every(count => count >= 10), JSON.stringify(counts));
 });
 
 test('api exposes codec probe and HEVC-to-H264 transcode', () => {

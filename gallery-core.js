@@ -12,7 +12,7 @@
     { id: 'ai', name: 'هوش مصنوعی', icon: 'spark', slug: 'ai' },
     { id: 'social', name: 'محتوای اجتماعی', icon: 'social', slug: 'social-media' }
   ];
-  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '' };
+  const DEFAULT_SETTINGS = { columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -39,6 +39,42 @@
       sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
       settings: { ...DEFAULT_SETTINGS, ...(state.settings && typeof state.settings === 'object' ? state.settings : {}) }
     };
+  }
+
+  const DEFAULT_SECTION_NAMES = [['بخش اول', 'SECTION 1'], ['بخش دوم', 'SECTION 2'], ['بخش سوم', 'SECTION 3'], ['بخش چهارم', 'SECTION 4']];
+  function hashKey(value) {
+    const text = String(value || '');
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193) >>> 0; }
+    // Finalizer mix so similar keys (demo-1.mp4, demo-2.mp4, ...) spread evenly.
+    hash ^= hash >>> 16; hash = Math.imul(hash, 0x7feb352d); hash ^= hash >>> 15; hash = Math.imul(hash, 0x846ca68b); hash ^= hash >>> 16;
+    return hash >>> 0;
+  }
+  // One-time starter layout: until the owner saves from the admin
+  // (settings.sectionsSeeded), top the section list up to four default
+  // sections and deterministically distribute every video without a
+  // valid section among them, so the homepage never renders empty
+  // just because videos are unassigned. Existing valid assignments
+  // are preserved. This is a view-time derivation only; nothing is
+  // persisted until the admin saves.
+  function seedInitialSections(items, sections, settings) {
+    const list = Array.isArray(items) ? items : [];
+    const secs = (Array.isArray(sections) ? sections : []).map(section => ({ ...section }));
+    if (!list.length || settings?.sectionsSeeded === true) return { sections: secs, items: list };
+    while (secs.length < 4) {
+      const index = secs.length;
+      const [nameFa, nameEn] = DEFAULT_SECTION_NAMES[index] || [`بخش ${index + 1}`, `SECTION ${index + 1}`];
+      let id = `default-section-${index + 1}`;
+      let suffix = 1;
+      while (secs.some(section => section.id === id)) id = `default-section-${index + 1}-${++suffix}`;
+      secs.push({ id, nameFa, nameEn, description: '' });
+    }
+    const ids = new Set(secs.map(section => section.id));
+    const seeded = list.map(item => {
+      if (item.sectionId && ids.has(item.sectionId)) return item;
+      return { ...item, sectionId: secs[hashKey(item.key) % secs.length].id };
+    });
+    return { sections: secs, items: seeded };
   }
 
   function isVideo(blob) {
@@ -160,5 +196,5 @@
   function uniqueId() { return globalThis.crypto?.randomUUID?.() || `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
   function isHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
 
-  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
+  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
 });

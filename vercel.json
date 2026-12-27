@@ -7,16 +7,42 @@
   "outputDirectory": ".",
   "cleanUrls": true,
   "redirects": [
-    { "source": "/gallery", "destination": "/", "permanent": true },
-    { "source": "/gallery/", "destination": "/", "permanent": true },
-    { "source": "/gallery-new", "destination": "/gallery-new/", "permanent": true },
-    { "source": "/new-gallery", "destination": "/gallery-new/", "permanent": true },
-    { "source": "/new-gallery/", "destination": "/gallery-new/", "permanent": true }
+    {
+      "source": "/gallery",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/gallery/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/gallery-new",
+      "destination": "/gallery-new/",
+      "permanent": true
+    },
+    {
+      "source": "/new-gallery",
+      "destination": "/gallery-new/",
+      "permanent": true
+    },
+    {
+      "source": "/new-gallery/",
+      "destination": "/gallery-new/",
+      "permanent": true
+    }
   ],
   "functions": {
     "api/gallery.js": {
       "maxDuration": 60,
       "includeFiles": "node_modules/@ffmpeg-installer/linux-x64/**"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/gallery-admin.html"
+    }
+  ]
 }

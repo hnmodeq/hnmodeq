@@ -1,8 +1,17 @@
 (() => {
   'use strict';
+  // Draft-based admin: every edit (drag & drop, section names, brand,
+  // settings) applies instantly to the local draft — chips visibly move
+  // into their new section with no network round-trip — and is only
+  // persisted when the owner clicks «ذخیره و اعمال تغییرات». Discard
+  // restores the last saved server state.
   const C = window.GalleryCore, D = window.GalleryData;
   const $ = selector => document.querySelector(selector);
-  let state = C.normalizeState(), inventory = [], items = [], query = '', demo = false, loaded = false, toastTimer = null;
+  let state = C.normalizeState();       // draft being edited
+  let serverState = C.normalizeState(); // last saved state
+  let savedJson = '';                   // JSON of state as loaded/saved (dirty baseline)
+  let inventory = [], items = [], query = '', demo = false, loaded = false, toastTimer = null;
+  let isDirty = false, saving = false;
   const dialog = $('#admin-dialog'), dialogBody = $('#admin-dialog-body'), workspace = $('#admin-workspace');
   const fa = C.fa, esc = C.esc;
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -12,20 +21,53 @@
   function modal(title, html) { $('#admin-dialog-title').textContent = title; dialogBody.innerHTML = html; if (!dialog.open) dialog.showModal(); }
   function close() { if (dialog.open) dialog.close(); }
   function setError(el, error) { el.hidden = false; el.textContent = error?.message || String(error); }
-  let saveChain = Promise.resolve();
-  function save(mutator, success) {
-    // Serialize saves: each queued save clones the latest state and uses
-    // the fresh revision, so rapid successive edits never collide (409).
-    const run = async () => {
-      const next = clone(state); mutator(next);
-      try { state = await D.saveState(next); render(); if (success) toast(success); return state; }
-      catch (error) { render(); toastError(error); throw error; }
-    };
-    const result = saveChain.then(run, run);
-    saveChain = result.catch(() => {});
-    result.catch(() => {}); // fire-and-forget callers must not surface unhandled rejections
-    return result;
+
+  function updateSaveBar() {
+    const status = $('#save-status'), btn = $('#save-btn'), discard = $('#discard-btn');
+    if (!status || !btn || !discard) return;
+    status.classList.toggle('is-dirty', isDirty);
+    const label = status.querySelector('span');
+    if (label) label.textContent = saving ? 'در حال ذخیره…' : isDirty ? 'تغییرات ذخیره نشده است' : 'همه تغییرات ذخیره شده است';
+    btn.disabled = discard.disabled = !isDirty || saving;
   }
+  function markDirty() { isDirty = JSON.stringify(state) !== savedJson; updateSaveBar(); }
+
+  // Apply the one-time starter layout (4 default sections, videos
+  // distributed) to the draft so the owner sees a populated panel.
+  function applySeedToDraft() {
+    const merged = C.mergeVideos(inventory, state, true);
+    const seeded = C.seedInitialSections(merged, state.sections, state.settings);
+    state.sections = seeded.sections;
+    for (const item of seeded.items) {
+      if ((item.sectionId || null) !== (state.items[item.key]?.sectionId || null)) {
+        state.items[item.key] = { ...(state.items[item.key] || {}), sectionId: item.sectionId || null };
+      }
+    }
+  }
+
+  async function saveNow() {
+    if (saving || !isDirty) return;
+    saving = true; updateSaveBar();
+    const payload = clone(state);
+    payload.settings = { ...(payload.settings || {}), sectionsSeeded: true };
+    try {
+      const saved = await D.saveState(payload);
+      serverState = saved; state = clone(saved); savedJson = JSON.stringify(state);
+      render();
+      toast('تغییرات ذخیره شد و در سایت اعمال شد.');
+    } catch (error) { toastError(error); } // draft is kept; owner can retry
+    finally { saving = false; markDirty(); }
+  }
+  function discardChanges() {
+    if (!isDirty || saving) return;
+    if (!confirm('تغییرات ذخیره‌نشده حذف شود و پنل به حالت قبلی برگردد؟')) return;
+    state = clone(serverState);
+    applySeedToDraft();
+    savedJson = JSON.stringify(state);
+    render(); markDirty();
+    toast('تغییرات بازگردانی شد.');
+  }
+
   const sections = () => state.sections || [];
   function refreshItems() { items = C.mergeVideos(inventory, state, true); }
   function visibleItems() {
@@ -100,33 +142,62 @@
     renderBrand(); renderPlayerSettings();
   }
 
-  function moveTo(key, sectionId) {
+  // Move a chip visually into its new zone right away (no re-render,
+  // no network): the dragged element itself lands in the section.
+  function updateZoneMeta() {
+    document.querySelectorAll('.section-block').forEach(block => {
+      const zone = block.querySelector('.section-videos');
+      const count = zone ? zone.querySelectorAll('.video-chip').length : 0;
+      const countEl = block.querySelector('.sec-count');
+      if (countEl) countEl.textContent = `${fa(count)} ویدیو`;
+      if (zone && !count && !zone.querySelector('.zone-hint')) zone.innerHTML = '<p class="zone-hint">ویدیوها را اینجا بکشید…</p>';
+    });
+    $('#pool-empty').hidden = document.querySelectorAll('#pool .video-chip').length > 0;
+  }
+  function moveChipDom(key, sectionId) {
+    const chipEl = document.querySelector(`#admin-workspace .video-chip[data-key="${CSS.escape(key)}"]`);
+    const zone = sectionId
+      ? document.querySelector(`.section-videos[data-section="${CSS.escape(sectionId)}"]`)
+      : $('#pool');
+    if (!chipEl || !zone) return false;
+    zone.querySelector('.zone-hint')?.remove();
+    zone.append(chipEl);
+    const select = chipEl.querySelector('.move-select');
+    if (select) select.value = sectionId || '';
+    chipEl.classList.remove('chip-arrived'); void chipEl.offsetWidth; chipEl.classList.add('chip-arrived');
+    return true;
+  }
+  function moveToDraft(key, sectionId) {
     const item = items.find(value => value.key === key);
     if (!item) return;
-    if ((item.sectionId || null) === (sectionId || null) && !item.hidden) return;
-    save(next => { next.items[key] = { ...(next.items[key] || {}), sectionId: sectionId || null, hidden: false, removed: false }; }, sectionId ? 'ویدیو به بخش منتقل شد.' : 'ویدیو بدون بخش شد.');
+    const target = sectionId || null;
+    if ((state.items[key]?.sectionId || null) === target && !item.hidden) return;
+    state.items[key] = { ...(state.items[key] || {}), sectionId: target, hidden: false };
+    if (moveChipDom(key, target)) updateZoneMeta();
+    else render();
+    markDirty();
   }
+
   function addSection() {
     const id = C.uniqueId();
-    save(next => { next.sections = [...(next.sections || []), { id, nameFa: 'بخش جدید', nameEn: '', description: '' }]; }, 'بخش جدید ساخته شد.').then(() => {
-      const input = document.querySelector(`.section-block[data-section-id="${id}"] .sec-name-fa`);
-      if (input) { input.focus(); input.select(); }
-    }).catch(() => {});
+    state.sections = [...sections(), { id, nameFa: 'بخش جدید', nameEn: '', description: '' }];
+    render(); markDirty();
+    const input = document.querySelector(`.section-block[data-section-id="${id}"] .sec-name-fa`);
+    if (input) { input.focus(); input.select(); }
   }
   function moveSection(id, direction) {
-    save(next => {
-      const index = next.sections.findIndex(section => section.id === id), target = index + direction;
-      if (index < 0 || target < 0 || target >= next.sections.length) return;
-      [next.sections[index], next.sections[target]] = [next.sections[target], next.sections[index]];
-    });
+    const index = state.sections.findIndex(section => section.id === id), target = index + direction;
+    if (index < 0 || target < 0 || target >= state.sections.length) return;
+    [state.sections[index], state.sections[target]] = [state.sections[target], state.sections[index]];
+    render(); markDirty();
   }
   function deleteSection(id) {
     const section = sections().find(value => value.id === id);
     if (!section || !confirm(`بخش «${section.nameFa || ''}» حذف شود؟ ویدیوهای داخل آن حذف نمی‌شوند و بدون بخش می‌شوند.`)) return;
-    save(next => {
-      next.sections = next.sections.filter(value => value.id !== id);
-      for (const key of Object.keys(next.items || {})) if (next.items[key]?.sectionId === id) next.items[key] = { ...next.items[key], sectionId: null };
-    }, 'بخش حذف شد.');
+    state.sections = state.sections.filter(value => value.id !== id);
+    for (const key of Object.keys(state.items || {})) if (state.items[key]?.sectionId === id) state.items[key] = { ...state.items[key], sectionId: null };
+    render(); markDirty();
+    toast('بخش حذف شد؛ برای اعمال روی سایت ذخیره کنید.');
   }
   async function deleteVideo(key) {
     const item = items.find(value => value.key === key);
@@ -134,7 +205,9 @@
     try {
       if (item.blob && !item.demo) await D.deleteBlob(key);
       inventory = inventory.filter(value => C.keyOf(value) !== key);
-      await save(next => { delete next.items[key]; }, 'ویدیو حذف شد.');
+      delete state.items[key];
+      render(); markDirty();
+      toast('ویدیو حذف شد؛ برای نهایی شدن روی دکمه ذخیره بزنید.');
     } catch (error) { toastError(error); }
   }
   async function transcodeOne(key, button) {
@@ -167,7 +240,7 @@
     return window.GalleryBlobUpload(pathname, file, { access: 'public', handleUploadUrl: '/api/gallery', multipart: !poster && file.size > 20 * 1024 * 1024, headers: { Authorization: `Bearer ${current.token}` }, contentType: file.type || undefined, onUploadProgress: value => { if (progress) progress(value.percentage || 0); } });
   }
   function openUpload() {
-    modal('آپلود ویدیو', `<form id="upload-form" class="editor-form"><label>فایل ویدیو<input name="video" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" required></label><label>عنوان (اختیاری)<input name="title" maxlength="160" placeholder="عنوان دلخواه"></label><p class="editor-hint">ویدیو بعد از آپلود در بخش «همه ویدیوها» قرار می‌گیرد؛ با کشیدن آن را داخل یک بخش بیندازید.</p><progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress><p id="editor-error" class="form-error" hidden></p><div class="editor-actions"><button type="button" class="button button--secondary" data-cancel>انصراف</button><button type="submit" class="button button--primary">آپلود</button></div></form>`);
+    modal('آپلود ویدیو', `<form id="upload-form" class="editor-form"><label>فایل ویدیو<input name="video" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" required></label><label>عنوان (اختیاری)<input name="title" maxlength="160" placeholder="عنوان دلخواه"></label><p class="editor-hint">ویدیو بعد از آپلود در بخش «همه ویدیوها» قرار می‌گیرد؛ با کشیدن آن را داخل یک بخش بیندازید و در پایان «ذخیره و اعمال» را بزنید.</p><progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress><p id="editor-error" class="form-error" hidden></p><div class="editor-actions"><button type="button" class="button button--secondary" data-cancel>انصراف</button><button type="submit" class="button button--primary">آپلود</button></div></form>`);
     $('#upload-form').addEventListener('submit', async event => {
       event.preventDefault();
       const form = event.currentTarget, file = form.elements.video.files[0];
@@ -176,9 +249,10 @@
       try {
         const result = await uploadFile(file, false, progress => { const bar = $('#upload-progress'); if (bar) { bar.hidden = false; bar.value = progress; } });
         const key = result.pathname || result.url;
-        await save(next => { next.items[key] = { title: form.elements.title.value.trim() || C.titleFromPath(file.name), src: result.url, pathname: key, manual: true, blob: true, uploadedAt: new Date().toISOString(), hidden: false, removed: false, sectionId: null }; }, 'ویدیو آپلود شد.');
         inventory = [{ key, pathname: key, url: result.url, contentType: file.type, uploadedAt: new Date().toISOString(), size: file.size }, ...inventory.filter(value => C.keyOf(value) !== key)];
-        render(); close();
+        state.items[key] = { title: form.elements.title.value.trim() || C.titleFromPath(file.name), src: result.url, pathname: key, manual: true, blob: true, uploadedAt: new Date().toISOString(), hidden: false, removed: false, sectionId: null };
+        render(); markDirty(); close();
+        toast('ویدیو آپلود شد؛ آن را به یک بخش بکشید و ذخیره کنید.');
         D.transcodeBlob(key).then(result2 => toast(result2.skipped ? 'ویدیو آپلود شد (از قبل سازگار بود).' : 'ویدیو آپلود و بهینه‌سازی شد.')).catch(() => toast('ویدیو آپلود شد اما بهینه‌سازی خودکار ناموفق بود؛ از دکمه بهینه‌سازی استفاده کنید.'));
       } catch (error) { setError($('#editor-error'), error); }
       finally { submit.disabled = false; }
@@ -189,10 +263,13 @@
     if (!D.isOwner()) return;
     $('#login-panel').hidden = true; workspace.hidden = false; $('#logout').hidden = false; $('#admin-status').hidden = false;
     const [saved, result] = await Promise.allSettled([D.loadState(), D.inventory()]);
-    state = saved.status === 'fulfilled' ? saved.value : C.normalizeState();
+    serverState = saved.status === 'fulfilled' ? saved.value : C.normalizeState();
     if (result.status === 'fulfilled') { inventory = result.value.videos; demo = !!result.value.demo; }
     else $('#inventory-status').textContent = 'فهرست ویدیوها در دسترس نیست؛ دوباره وارد شوید.';
-    loaded = true; render();
+    state = clone(serverState);
+    applySeedToDraft();
+    savedJson = JSON.stringify(state);
+    loaded = true; render(); markDirty();
   }
 
   $('#login-form').addEventListener('submit', async event => {
@@ -207,30 +284,47 @@
   $('#add-section').addEventListener('click', addSection);
   $('#add-video').addEventListener('click', openUpload);
   $('#transcode-all').addEventListener('click', transcodeAll);
-  $('#brand-save').addEventListener('click', () => save(next => { next.settings = { ...next.settings, brandFa: $('#brand-fa').value.trim(), brandEn: $('#brand-en').value.trim() }; }, 'عنوان‌ها ذخیره شدند.'));
-  $('#brand-remove-img').addEventListener('click', () => save(next => { next.settings = { ...next.settings, brandImage: '' }; }, 'عکس پروفایل حذف شد.'));
+  $('#save-btn').addEventListener('click', saveNow);
+  $('#discard-btn').addEventListener('click', discardChanges);
+  $('#brand-fa').addEventListener('input', event => { state.settings.brandFa = event.target.value; markDirty(); });
+  $('#brand-en').addEventListener('input', event => { state.settings.brandEn = event.target.value; markDirty(); });
+  $('#brand-remove-img').addEventListener('click', () => { state.settings.brandImage = ''; renderBrand(); markDirty(); });
   $('#brand-file').addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
     if (!file) return;
-    try { const result = await uploadFile(file, true); await save(next => { next.settings = { ...next.settings, brandImage: result.url }; }, 'تصویر جدید ذخیره شد.'); }
+    try { const result = await uploadFile(file, true); state.settings.brandImage = result.url; renderBrand(); markDirty(); toast('تصویر انتخاب شد؛ برای اعمال در سایت «ذخیره و اعمال» را بزنید.'); }
     catch (error) { toastError(error); }
   });
-  $('#player-save').addEventListener('click', () => save(next => { next.settings = { ...next.settings, columns: Math.max(3, Math.min(6, Number($('#set-columns').value) || 5)), autoplay: $('#set-autoplay').checked, loop: $('#set-loop').checked, muted: $('#set-muted').checked }; }, 'تنظیمات ذخیره شدند.'));
 
+  workspace.addEventListener('input', event => {
+    const target = event.target;
+    if (!(target.classList.contains('sec-name-fa') || target.classList.contains('sec-name-en') || target.classList.contains('sec-desc'))) return;
+    const block = target.closest('.section-block'), id = block?.dataset.sectionId;
+    const section = sections().find(value => value.id === id);
+    if (!section) return;
+    section.nameFa = block.querySelector('.sec-name-fa').value;
+    section.nameEn = block.querySelector('.sec-name-en').value;
+    section.description = block.querySelector('.sec-desc').value;
+    markDirty();
+  });
   workspace.addEventListener('change', event => {
     const target = event.target;
     if (target.classList.contains('chip-title')) {
       const key = target.closest('.video-chip')?.dataset.key, value = target.value.trim();
-      if (key && value) save(next => { next.items[key] = { ...(next.items[key] || {}), title: value }; });
+      if (key && value) { state.items[key] = { ...(state.items[key] || {}), title: value }; markDirty(); }
       else if (key) render();
     } else if (target.classList.contains('move-select')) {
       const key = target.closest('.video-chip')?.dataset.key;
-      if (key) moveTo(key, target.value || null);
-    } else if (target.classList.contains('sec-name-fa') || target.classList.contains('sec-name-en') || target.classList.contains('sec-desc')) {
-      const block = target.closest('.section-block'), id = block?.dataset.sectionId;
-      if (!id) return;
-      const nameFa = block.querySelector('.sec-name-fa').value.trim(), nameEn = block.querySelector('.sec-name-en').value.trim(), description = block.querySelector('.sec-desc').value.trim();
-      save(next => { next.sections = next.sections.map(section => section.id === id ? { ...section, nameFa, nameEn, description } : section); });
+      if (key) moveToDraft(key, target.value || null);
+    } else if (['set-columns', 'set-autoplay', 'set-loop', 'set-muted'].includes(target.id)) {
+      state.settings = {
+        ...state.settings,
+        columns: Math.max(3, Math.min(6, Number($('#set-columns').value) || 5)),
+        autoplay: $('#set-autoplay').checked,
+        loop: $('#set-loop').checked,
+        muted: $('#set-muted').checked
+      };
+      markDirty();
     }
   });
   workspace.addEventListener('click', event => {
@@ -264,9 +358,12 @@
     event.preventDefault();
     zone.classList.remove('drop-hover');
     const key = event.dataTransfer?.getData('text/plain');
-    if (key) moveTo(key, zone.dataset.section || null);
+    if (key) moveToDraft(key, zone.dataset.section || null);
   });
   $('#dialog-close').addEventListener('click', close);
   dialog.addEventListener('click', event => { if (event.target === dialog || event.target.closest('[data-cancel]')) close(); });
+  window.addEventListener('beforeunload', event => {
+    if (loaded && isDirty) { event.preventDefault(); event.returnValue = ''; }
+  });
   if (D.isOwner()) load();
 })();
