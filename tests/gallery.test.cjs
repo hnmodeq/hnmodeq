@@ -135,6 +135,18 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(js, /cvBackground/); // owner-set CV background color
   assert.match(js, /cvPadding/); // owner-set CV padding
   assert.match(js, /cvRadius/); // owner-set CV corner radius
+  assert.match(home, /id="tag-filters"/); // tag filter row on the homepage
+  assert.match(home, /id="dialog-copy"/); // copy-link button in the player dialog
+  assert.match(home, /id="cert-lightbox"/); // certificate lightbox
+  assert.match(adminHtml, /id="tags-panel"/); // tags manager in admin
+  assert.match(adminHtml, /id="cv-cert-file"/); // certificate upload input
+  assert.match(js, /effectiveTags/); // video effective tags (own + section)
+  assert.match(adminJs, /renderTags/);
+  assert.match(adminJs, /data-move-sec/); // CV section reorder controls
+  assert.match(adminJs, /data-move-skill/); // skill reorder controls
+  assert.equal(fs.existsSync(path.join(root, 'video.html')), true); // dedicated shareable video page
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  assert.ok(vercelCfg.rewrites.some(r => r.source === '/v/:video' && r.destination === '/video.html')); // /v/:video route
   assert.match(css, /\.profile-contacts a\{color:var\(--purple\)/); // contact links follow the chosen accent
   assert.equal(css.includes('#e9d5ff'), false); // no hardcoded lavender contact color
   assert.equal(css.includes('#e879f9'), false); // no hardcoded magenta contact hover
@@ -219,7 +231,7 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(saved.settings.profile.instagram, '@me');
   assert.equal(saved.settings.profile.email, 'hnmodeq@gmail.com'); // default kept
   // PDF-filled defaults (public fields only)
-  assert.equal(fresh.settings.profile.phone, '09365858089');
+  assert.equal(fresh.settings.profile.phone, '۰۹۳۶۵۸۵۸۰۸۹'); // phone display digits are Persian
   assert.equal(fresh.settings.profile.location, 'کرج، گوهردشت');
   assert.ok(fresh.settings.profile.skills.some(skill => skill.name.includes('Premiere')));
   assert.equal(fresh.settings.profile.experiences.length, 5);
@@ -232,7 +244,7 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(legacyProfile.fullResumeUrl, ''); // retired legacy preset: owner sets the button link
   assert.deepEqual(legacyProfile.hiddenSections, ['education']);
   assert.deepEqual(legacyProfile.hiddenContacts, ['email']);
-  assert.deepEqual(legacyProfile.extraContacts, [{ label: 'واتساپ', value: '0912' }]);
+  assert.deepEqual(legacyProfile.extraContacts, [{ label: 'واتساپ', value: '۰۹۱۲' }]); // plain contact values also get Persian digits
   assert.equal(C.normalizeState({}).settings.cvScrollSync, false); // scroll sync off by default
   assert.equal(C.normalizeState({ settings: { cvScrollSync: true } }).settings.cvScrollSync, true);
   assert.equal(C.normalizeState({ settings: { cvScrollSync: 'yes' } }).settings.cvScrollSync, false);
@@ -245,6 +257,17 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(C.normalizeState({ settings: { cvPadding: 500, cvRadius: -5 } }).settings.cvPadding, 60); // clamped to slider max
   assert.equal(C.normalizeState({ settings: { cvPadding: 500, cvRadius: -5 } }).settings.cvRadius, 0);
   assert.equal(C.normalizeState({ settings: { cvPadding: 'x', cvRadius: 'y' } }).settings.cvPadding, 20); // invalid falls back to default
+  assert.equal(C.normalizeState({ settings: { profileVersion: 2, profile: { projects: [{ title: 'x 1000', meta: '1401 - 1405' }] } } }).settings.profile.projects[0].meta, '۱۴۰۱ - ۱۴۰۵'); // numbers forced to Persian digits
+  assert.equal(C.normalizeState({ settings: { profileVersion: 2, profile: { phone: '09365858089', email: 'a@b.com', instagram: 'user123' } } }).settings.profile.phone, '۰۹۳۶۵۸۵۸۰۸۹');
+  assert.equal(C.normalizeState({ settings: { profileVersion: 2, profile: { email: 'a@b.com', instagram: 'user123' } } }).settings.profile.instagram, 'user123'); // link fields stay Latin
+  assert.equal(C.toFaDigits('a 12 ب ٣٤'), 'a ۱۲ ب ۳۴'); // Latin + Arabic-Indic digits become Persian
+  assert.equal(C.toLatinDigits('۱۲۳٤'), '1234');
+  assert.deepEqual(C.normalizeState({ settings: { profileVersion: 2, profile: { sectionOrder: ['projects', 'about', 'bogus'] } } }).settings.profile.sectionOrder.slice(0, 3), ['projects', 'about', 'skills']); // order kept, unknown dropped, missing filled
+  assert.deepEqual(C.normalizeState({ settings: { profileVersion: 2, profile: { certificates: [{ url: 'https://x/y.jpg', title: 'c1' }, { url: 'bad', title: '' }] } } }).settings.profile.certificates, [{ url: 'https://x/y.jpg', title: 'c۱' }]); // invalid cert dropped
+  const tagState = C.normalizeState({ tags: [{ id: 't1', title: 'بازیگری', color: '#FF0000' }, { id: 't2', title: '', color: 'red' }], items: { '1.mp4': { tags: ['t1', 'ghost'] } }, sections: [{ id: 's1', tags: ['t1'] }] });
+  assert.deepEqual(tagState.tags, [{ id: 't1', title: 'بازیگری', color: '#ff0000' }]); // empty-title tag dropped, color normalized
+  assert.deepEqual(tagState.items['1.mp4'].tags, ['t1']); // unknown tag ids filtered
+  assert.deepEqual(C.effectiveTags(tagState, { sectionId: 's1', tags: [] }).map(tag => tag.id), ['t1']); // section-level tag inherited
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: 'jobvision.ir/cv/47050951-140900' } } }).settings.profile.fullResumeUrl, 'https://jobvision.ir/cv/47050951-140900'); // bare domain gets https://
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: '/cv.pdf' } } }).settings.profile.fullResumeUrl, '/cv.pdf'); // internal paths untouched
   assert.equal(fresh.settings.cvTextSize, 'md');

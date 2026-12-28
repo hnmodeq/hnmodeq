@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0b13">
   <title>مدیریت گالری | حسین مدق</title>
-  <link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/gallery.css"><link rel="stylesheet" href="/gallery-admin.css"><script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
-  <script src="/gallery-core.js" defer></script><script src="/gallery-data.js" defer></script><script src="/gallery-upload.js" defer></script><script src="/gallery-admin.js" defer></script>
+  <link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/gallery.css?v=20261228"><link rel="stylesheet" href="/gallery-admin.css?v=20261228"><script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
+  <script src="/gallery-core.js?v=20261228" defer></script><script src="/gallery-data.js?v=20261228" defer></script><script src="/gallery-upload.js?v=20261228" defer></script><script src="/gallery-admin.js?v=20261228" defer></script>
 </head>
 <body class="admin-page">
     <main class="admin-main">
@@ -29,6 +29,7 @@
         <div class="cv-size-row"><label>فاصلهٔ داخلی رزومه<span class="cv-range-val" id="profile-cvpad-val">20px</span></label><input type="range" id="profile-cvpad" min="0" max="60" step="1" aria-label="فاصلهٔ داخلی رزومه"></div>
         <div class="cv-size-row"><label>گردی گوشه‌های رزومه<span class="cv-range-val" id="profile-cvradius-val">16px</span></label><input type="range" id="profile-cvradius" min="0" max="48" step="1" aria-label="گردی گوشه‌های رزومه"></div>
         <input id="profile-file" type="file" accept="image/*" hidden>
+        <input id="cv-cert-file" type="file" accept="image/*" hidden>
         <div id="cv-preview" class="profile-sidebar cv-preview"></div>
       </section>
       </div>
@@ -59,6 +60,17 @@
           <label><input type="checkbox" id="set-cvscrollsync"> همگام‌سازی اسکرول ستون رزومه با اسکرول صفحه</label>
         </div>
         <p class="panel-hint">تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه اعمال می‌شوند.</p>
+      </section>
+
+      <section class="admin-panel" id="tags-panel">
+        <h2>تگ‌های ویدیوها</h2>
+        <p class="panel-hint">تگ بسازید، روی هر ویدیو فعالش کنید یا به کل یک بخش الحاق کنید. در صفحهٔ اصلی با کلیک روی تگ‌ها ویدیوها فیلتر می‌شوند؛ انتخاب چند تگ یعنی «همهٔ آن‌ها».</p>
+        <div class="tag-create-row">
+          <input type="color" id="tag-new-color" value="#ffcf40" aria-label="رنگ تگ">
+          <input type="text" id="tag-new-title" maxlength="40" placeholder="عنوان تگ جدید (مثلاً بازیگری)">
+          <button type="button" id="tag-add" class="button button--primary button--small">افزودن تگ</button>
+        </div>
+        <div id="tags-list"></div>
       </section>
 
       <div class="sections-bar"><h2>بخش‌ها</h2><button type="button" id="add-section" class="button button--primary">＋ بخش جدید</button></div>

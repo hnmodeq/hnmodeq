@@ -12,11 +12,11 @@
   <link rel="icon" href="/assets/favicon.png" type="image/png">
   <link rel="preload" href="/assets/fonts/Vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/Lalezar-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/gallery.css">
+  <link rel="stylesheet" href="/gallery.css?v=20261228">
   <script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
-  <script src="/gallery-core.js" defer></script>
-  <script src="/gallery-data.js" defer></script>
-  <script src="/gallery.js" defer></script>
+  <script src="/gallery-core.js?v=20261228" defer></script>
+  <script src="/gallery-data.js?v=20261228" defer></script>
+  <script src="/gallery.js?v=20261228" defer></script>
 </head>
 <body class="gallery-page">
   <a class="skip-link" href="#gallery-content">رفتن به گالری</a>
@@ -27,6 +27,7 @@
     <div class="gallery-layout">
       <aside class="profile-sidebar" id="profile-sidebar" aria-label="درباره من" hidden></aside>
       <section class="gallery-browser" aria-label="مرور ویدیوها">
+        <div class="tag-filters" id="tag-filters" hidden></div>
         <div class="gallery-grid" id="gallery-grid" aria-live="polite" aria-busy="true"></div>
         <div class="gallery-empty" id="gallery-empty" hidden><div class="empty-icon" aria-hidden="true">✳</div><h2 id="empty-title">ویدیویی پیدا نشد.</h2><p id="empty-text">یک دسته یا عبارت دیگر را امتحان کنید.</p><button type="button" id="empty-action" class="button button--primary">نمایش همه ویدیوها</button></div>
       </section>
@@ -38,9 +39,23 @@
     <div class="video-dialog-inner">
       <button class="dialog-close" type="button" id="close-video" aria-label="بستن پخش‌کننده"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       <div class="video-stage"><video id="gallery-video" controls playsinline preload="metadata" autoplay disablepictureinpicture controlslist="nopictureinpicture" aria-label="پخش ویدیو"></video><div class="video-error" id="video-error" hidden><strong>این ویدیو در دسترس نیست.</strong><p>ممکن است فایل حذف شده باشد یا مرورگر این فرمت را پشتیبانی نکند.</p><a id="video-direct" target="_blank" rel="noopener">باز کردن فایل ویدیو ↗</a></div></div>
+      <div class="dialog-bar">
+        <div class="dialog-tags" id="dialog-tags"></div>
+        <div class="dialog-actions">
+          <button type="button" id="dialog-prev" aria-label="ویدیوی قبلی">قبلی</button>
+          <button type="button" id="dialog-copy">کپی لینک ویدیو</button>
+          <button type="button" id="dialog-next" aria-label="ویدیوی بعدی">بعدی</button>
+        </div>
+      </div>
     </div>
   </dialog>
   <button type="button" id="to-top" class="to-top" aria-label="بازگشت به بالا"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <dialog id="cert-lightbox" aria-label="گواهی">
+    <button class="dialog-close" type="button" data-cert-close aria-label="بستن"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <img alt="گواهی">
+    <p class="cert-lightbox-cap"></p>
+  </dialog>
+  <div class="gallery-toast" id="gallery-toast" role="status"></div>
   <noscript><div class="noscript">برای دیدن و پخش ویدیوها، جاوااسکریپت را فعال کنید.</div></noscript>
 </body>
 </html>

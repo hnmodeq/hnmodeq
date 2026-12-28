@@ -84,7 +84,9 @@
       { title: 'طراحی وب‌سایت رسا ارتباطات هونامیک', meta: '۱۴۰۵' },
       { title: 'صداگذاری و میکس فیلم کوتاه «گورلا»', meta: '۱۴۰۳' },
       { title: 'اصلاح رنگ ویدیو موزیک «من» از فردین', meta: '۱۴۰۲' }
-    ]
+    ],
+    certificates: [],
+    sectionOrder: ['about', 'skills', 'contacts', 'achievements', 'languages', 'experiences', 'education', 'courses', 'projects', 'softSkills', 'certificates']
   };
   // Owner-editable site colors (admin «رنگ‌بندی سایت» panel).
   const DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' };
@@ -106,6 +108,8 @@
   const safe = (value, fallback = '') => typeof value === 'string' ? value.trim() : fallback;
   const pxNum = (value, fallback, max) => { const n = Number(value); return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.round(n))) : fallback; };
   const fa = value => String(value ?? '').replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+  const toFaDigits = value => String(value ?? '').replace(/[0-9\u0660-\u0669]/g, d => { const c = d.charCodeAt(0); return '۰۱۲۳۴۵۶۷۸۹'[c >= 0x660 ? c - 0x660 : c - 48]; });
+  const toLatinDigits = value => String(value ?? '').replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => { const c = d.charCodeAt(0); return String(c >= 0x6F0 ? c - 0x6F0 : c - 0x660); });
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   const normalize = value => String(value ?? '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').toLocaleLowerCase('fa').trim();
 
@@ -136,28 +140,64 @@
       const url = safe(mergedProfile.fullResumeUrl);
       mergedProfile.fullResumeUrl = url && !/^(?:https?:\/\/|\/|#|mailto:|tel:)/i.test(url) && /^[^\s/]+\.[^\s/]+/.test(url) ? `https://${url}` : url;
     }
-    const KNOWN_SECTIONS = ['about', 'skills', 'contacts', 'achievements', 'languages', 'experiences', 'education', 'courses', 'projects', 'softSkills'];
+    const KNOWN_SECTIONS = ['about', 'skills', 'contacts', 'achievements', 'languages', 'experiences', 'education', 'courses', 'projects', 'softSkills', 'certificates'];
     mergedProfile.hiddenSections = [...new Set((Array.isArray(mergedProfile.hiddenSections) ? mergedProfile.hiddenSections : []).filter(key => KNOWN_SECTIONS.includes(key)))];
     const KNOWN_CONTACTS = ['email', 'instagram', 'linkedin', 'telegram', 'website', 'phone', 'location'];
     mergedProfile.hiddenContacts = [...new Set((Array.isArray(mergedProfile.hiddenContacts) ? mergedProfile.hiddenContacts : []).filter(key => KNOWN_CONTACTS.includes(key)))];
     mergedProfile.extraContacts = (Array.isArray(mergedProfile.extraContacts) ? mergedProfile.extraContacts : [])
       .map(entry => ({ label: safe(entry && entry.label).slice(0, 40), value: safe(entry && entry.value).slice(0, 200) }))
       .filter(entry => entry.label || entry.value).slice(0, 20);
+    const CV_SECTION_ORDER = ['about', 'skills', 'contacts', 'achievements', 'languages', 'experiences', 'education', 'courses', 'projects', 'softSkills', 'certificates'];
+    { const wanted = (Array.isArray(mergedProfile.sectionOrder) ? mergedProfile.sectionOrder : []).filter(key => CV_SECTION_ORDER.includes(key));
+      mergedProfile.sectionOrder = [...new Set(wanted), ...CV_SECTION_ORDER.filter(key => !wanted.includes(key))]; }
+    mergedProfile.certificates = (Array.isArray(mergedProfile.certificates) ? mergedProfile.certificates : [])
+      .map(cert => ({ url: safe(cert && cert.url), title: safe(cert && cert.title).slice(0, 80) }))
+      .filter(cert => cert.url && /^(?:https?:\/\/|\/)/i.test(cert.url)).slice(0, 24);
     if (profileVersion < 2) {
       if (!mergedProfile.skills.length) mergedProfile.skills = JSON.parse(JSON.stringify(DEFAULT_PROFILE.skills));
       for (const key of ['languages', 'softSkills', 'achievements', 'experiences', 'education', 'courses', 'projects']) {
         if (!Array.isArray(mergedProfile[key]) || !mergedProfile[key].length) mergedProfile[key] = JSON.parse(JSON.stringify(DEFAULT_PROFILE[key]));
       }
     }
+    const faText = value => toFaDigits(safe(value));
+    mergedProfile.name = faText(mergedProfile.name);
+    mergedProfile.jobTitle = faText(mergedProfile.jobTitle);
+    mergedProfile.about = faText(mergedProfile.about);
+    mergedProfile.location = faText(mergedProfile.location);
+    mergedProfile.phone = faText(mergedProfile.phone);
+    mergedProfile.fullResumeText = faText(mergedProfile.fullResumeText);
+    mergedProfile.skills = mergedProfile.skills.map(skill => ({ name: faText(skill.name), level: faText(skill.level) }));
+    mergedProfile.languages = (Array.isArray(mergedProfile.languages) ? mergedProfile.languages : []).map(lang => ({ name: faText(typeof lang === 'string' ? lang : lang && lang.name), level: faText(typeof lang === 'string' ? '' : lang && lang.level) }));
+    mergedProfile.softSkills = (Array.isArray(mergedProfile.softSkills) ? mergedProfile.softSkills : []).map(value => faText(value));
+    mergedProfile.achievements = (Array.isArray(mergedProfile.achievements) ? mergedProfile.achievements : []).map(value => faText(value));
+    mergedProfile.experiences = (Array.isArray(mergedProfile.experiences) ? mergedProfile.experiences : []).map(exp => ({ role: faText(exp && exp.role), org: faText(exp && exp.org), period: faText(exp && exp.period), bullets: (Array.isArray(exp && exp.bullets) ? exp.bullets : []).map(value => faText(value)) }));
+    mergedProfile.education = (Array.isArray(mergedProfile.education) ? mergedProfile.education : []).map(edu => ({ degree: faText(edu && edu.degree), org: faText(edu && edu.org), period: faText(edu && edu.period) }));
+    mergedProfile.courses = (Array.isArray(mergedProfile.courses) ? mergedProfile.courses : []).map(course => ({ title: faText(course && course.title), meta: faText(course && course.meta) }));
+    mergedProfile.projects = (Array.isArray(mergedProfile.projects) ? mergedProfile.projects : []).map(project => ({ title: faText(project && project.title), meta: faText(project && project.meta) }));
+    mergedProfile.extraContacts = mergedProfile.extraContacts.map(extra => ({ label: faText(extra.label), value: /^https?:\/\//i.test(extra.value) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(extra.value) ? extra.value : faText(extra.value) }));
+    mergedProfile.certificates = mergedProfile.certificates.map(cert => ({ url: cert.url, title: faText(cert.title) }));
     const rawTheme = rawSettings.theme && typeof rawSettings.theme === 'object' ? rawSettings.theme : {};
     const theme = { ...DEFAULT_THEME };
     for (const key of Object.keys(DEFAULT_THEME)) {
       if (HEX_COLOR.test(String(rawTheme[key] || ''))) theme[key] = String(rawTheme[key]).toLowerCase();
     }
+    const tagList = (Array.isArray(state.tags) ? state.tags : []).map((tag, i) => ({
+      id: safe(tag && tag.id) || `tag-${i + 1}`,
+      title: safe(tag && tag.title).slice(0, 40),
+      color: HEX_COLOR.test(String((tag && tag.color) || '')) ? String(tag.color).toLowerCase() : '#ffcf40'
+    })).filter(tag => tag.title);
+    const tagIds = new Set(tagList.map(tag => tag.id));
+    const cleanTagIds = list => [...new Set((Array.isArray(list) ? list : []).filter(id => tagIds.has(id)))];
+    const cleanItems = {};
+    for (const [key, item] of Object.entries(state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {})) {
+      cleanItems[key] = item && typeof item === 'object' ? { ...item, tags: cleanTagIds(item.tags) } : item;
+    }
+    const cleanSections = (Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : []).map(section => ({ ...section, tags: cleanTagIds(section.tags) }));
     return {
       categories: Array.isArray(state.categories) ? state.categories.filter(c => c && typeof c === 'object' && c.id && c.name) : DEFAULT_CATEGORIES.map(c => ({ ...c })),
-      items: state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {},
-      sections: Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : [],
+      items: cleanItems,
+      sections: cleanSections,
+      tags: tagList,
       settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle, cvScrollSync: rawSettings.cvScrollSync === true, cvBackground: HEX_COLOR.test(String(rawSettings.cvBackground || '')) ? String(rawSettings.cvBackground).toLowerCase() : '', cvPadding: pxNum(rawSettings.cvPadding, 20, 60), cvRadius: pxNum(rawSettings.cvRadius, 16, 48) }
     };
   }
@@ -335,5 +375,12 @@
   function uniqueId() { return globalThis.crypto?.randomUUID?.() || `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`; }
   function isHttpUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; } catch { return false; } }
 
-  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, DEFAULT_PROFILE, DEFAULT_THEME, hashKey, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
+  function effectiveTags(state, item) {
+    const byId = new Map(((state && state.tags) || []).map(tag => [tag.id, tag]));
+    const ids = new Set(Array.isArray(item && item.tags) ? item.tags : []);
+    const section = ((state && state.sections) || []).find(sec => sec.id === (item && item.sectionId));
+    if (section && Array.isArray(section.tags)) section.tags.forEach(id => ids.add(id));
+    return [...ids].map(id => byId.get(id)).filter(Boolean);
+  }
+  return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, toFaDigits, toLatinDigits, effectiveTags, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, DEFAULT_PROFILE, DEFAULT_THEME, hashKey, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
 });
