@@ -42,7 +42,7 @@
   "rewrites": [
     {
       "source": "/v/:video",
-      "destination": "/video.html"
+      "destination": "/video"
     },
     {
       "source": "/admin",
