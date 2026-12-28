@@ -105,7 +105,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;
 .tag-filter.is-on{background:color-mix(in srgb,var(--tag) 26%,var(--panel));border-color:var(--tag)}
 .tag-filter-all.is-on{background:var(--gradient);border-color:transparent;color:#14141c}
 .card-tags{position:absolute;inset-inline:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px;z-index:4;pointer-events:none}
-.card-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;line-height:1.6;color:#fff;background:color-mix(in srgb,var(--tag) 45%,rgba(0,0,0,.72));padding:2px 8px;border-radius:999px}
+.card-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;line-height:1.6;color:var(--tag);text-shadow:0 1px 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.9);padding:2px 5px;border-radius:999px}
 .card-tag i{width:6px;height:6px;border-radius:50%;background:var(--tag);flex:none}
 .dialog-bar{position:absolute;inset-inline:0;bottom:56px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:linear-gradient(transparent,rgba(0,0,0,.72));z-index:5}
 .dialog-tags{display:flex;flex-wrap:wrap;gap:4px}
@@ -132,3 +132,13 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;
 .video-random-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
 .video-random-card{position:relative;display:block;border-radius:10px;overflow:hidden;aspect-ratio:9/16;background:var(--panel)}
 .video-random-card img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* tag pills: background-less by default (admin toggle brings it back); black gradient under cards for readability */
+body.tags-bg .card-tag{background:color-mix(in srgb,var(--tag) 45%,rgba(0,0,0,.72));color:#fff;text-shadow:none;padding:2px 8px}
+.gallery-card::after,.video-random-card::after{content:'';position:absolute;inset-inline:0;bottom:0;height:52%;background:linear-gradient(transparent,rgba(0,0,0,.78));pointer-events:none;z-index:3}
+.video-tag-pills{display:flex;flex-wrap:wrap;gap:4px}
+.dialog-copy-btn{background:transparent;border:1px solid transparent;color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.dialog-copy-btn:hover{border-color:#ffffff40}
+.video-more-link{display:inline-block;margin-top:24px;color:var(--text);font-size:13px;font-weight:800;text-decoration:none}
+.video-more-link:hover{color:var(--pink);text-decoration:underline}
+.video-notfound{margin:30px 0;color:var(--muted);font-size:15px;font-weight:700;text-align:center}

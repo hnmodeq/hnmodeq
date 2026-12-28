@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0b0b13">
   <title>مدیریت گالری | حسین مدق</title>
-  <link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/gallery.css?v=20261228"><link rel="stylesheet" href="/gallery-admin.css?v=20261228"><script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
-  <script src="/gallery-core.js?v=20261228" defer></script><script src="/gallery-data.js?v=20261228" defer></script><script src="/gallery-upload.js?v=20261228" defer></script><script src="/gallery-admin.js?v=20261228" defer></script>
+  <link rel="icon" href="/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/gallery.css?v=20261229"><link rel="stylesheet" href="/gallery-admin.css?v=20261229"><script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
+  <script src="/gallery-core.js?v=20261229" defer></script><script src="/gallery-data.js?v=20261229" defer></script><script src="/gallery-upload.js?v=20261229" defer></script><script src="/gallery-admin.js?v=20261229" defer></script>
 </head>
 <body class="admin-page">
     <main class="admin-main">
@@ -40,11 +40,14 @@
         <div class="theme-grid">
           <label>رنگ اصلی (گرادیان و تأکیدها)<span class="theme-ctrl"><input type="color" id="theme-accent"><input type="text" id="theme-accent-text" dir="ltr" maxlength="7" placeholder="#a54cff"></span></label>
           <label>رنگ دوم گرادیان<span class="theme-ctrl"><input type="color" id="theme-accent2"><input type="text" id="theme-accent2-text" dir="ltr" maxlength="7" placeholder="#f04ecb"></span></label>
+          <label>رنگ اول گرادینت دکمه‌ها<span class="theme-ctrl"><input type="color" id="btn-grad-from"><input type="text" id="btn-grad-from-text" dir="ltr" maxlength="7" placeholder="#ffcf40"></span></label>
+          <label>رنگ دوم گرادینت دکمه‌ها<span class="theme-ctrl"><input type="color" id="btn-grad-to"><input type="text" id="btn-grad-to-text" dir="ltr" maxlength="7" placeholder="#9f9f9f"></span></label>
           <label>پس‌زمینهٔ صفحه<span class="theme-ctrl"><input type="color" id="theme-background"><input type="text" id="theme-background-text" dir="ltr" maxlength="7" placeholder="#0b0b13"></span></label>
           <label>رنگ کارت‌ها و پنل‌ها<span class="theme-ctrl"><input type="color" id="theme-surface"><input type="text" id="theme-surface-text" dir="ltr" maxlength="7" placeholder="#191925"></span></label>
           <label>رنگ متن<span class="theme-ctrl"><input type="color" id="theme-text"><input type="text" id="theme-text-text" dir="ltr" maxlength="7" placeholder="#f6f5fb"></span></label>
         </div>
         <button type="button" id="theme-reset" class="button button--secondary button--small">بازنشانی رنگ‌های پیش‌فرض</button>
+        <button type="button" id="btn-grad-reset" class="button button--ghost button--small">بازنشانی گرادینت دکمه‌ها</button>
       </section>
 
       
@@ -58,6 +61,9 @@
           <label><input type="checkbox" id="set-loop"> تکرار خودکار ویدیو در پخش‌کننده</label>
           <label><input type="checkbox" id="set-muted"> شروع پخش‌کننده بدون صدا</label>
           <label><input type="checkbox" id="set-cvscrollsync"> همگام‌سازی اسکرول ستون رزومه با اسکرول صفحه</label>
+          <label><input type="checkbox" id="set-showsections"> نمایش بخش‌بندی و عنوان بخش‌ها در صفحهٔ اصلی</label>
+          <label><input type="checkbox" id="set-shuffleflat"> چیدمان تصادفی ویدیوها وقتی بخش‌بندی خاموش است</label>
+          <label><input type="checkbox" id="set-tagpillbg"> پس‌زمینهٔ رنگی برچسب تگ‌ها روی ویدیوها</label>
         </div>
         <p class="panel-hint">تغییرات بعد از زدن «ذخیره و اعمال» پایین صفحه اعمال می‌شوند.</p>
       </section>

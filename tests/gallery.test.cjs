@@ -276,6 +276,13 @@ test('profile defaults merge under saved profile values', () => {
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: 'jobvision.ir/cv/47050951-140900' } } }).settings.profile.fullResumeUrl, 'https://jobvision.ir/cv/47050951-140900'); // bare domain gets https://
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: '/cv.pdf' } } }).settings.profile.fullResumeUrl, '/cv.pdf'); // internal paths untouched
   assert.equal(fresh.settings.cvTextSize, 'md');
+  assert.equal(fresh.settings.showSections, true); // sectioned homepage by default
+  assert.equal(fresh.settings.shuffleWhenFlat, false);
+  assert.equal(fresh.settings.tagPillBackground, false);
+  assert.equal(fresh.settings.btnGradientFrom, '');
+  assert.equal(C.normalizeState({ settings: { showSections: false, shuffleWhenFlat: true, tagPillBackground: true } }).settings.showSections, false); // explicit off preserved
+  assert.equal(C.normalizeState({ settings: { btnGradientFrom: '#ABCDEF', btnGradientTo: 'red' } }).settings.btnGradientFrom, '#abcdef'); // button gradient colors validated + lowercased
+  assert.equal(C.normalizeState({ settings: { btnGradientFrom: '#ABCDEF', btnGradientTo: 'red' } }).settings.btnGradientTo, ''); // invalid gradient color dropped
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'huge' } }).settings.cvTextSize, 'md');
   assert.equal(C.normalizeState({ settings: { cvTextSize: 'lg' } }).settings.cvTextSize, 'lg');
   assert.equal(fresh.settings.siteTitle, 'گالری ویدیوها | حسین مدق');

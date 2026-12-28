@@ -90,6 +90,9 @@
     if (valid(theme.accent)) root.setProperty('--purple', theme.accent);
     if (valid(theme.accent2)) root.setProperty('--pink', theme.accent2);
     if (valid(theme.accent) && valid(theme.accent2)) root.setProperty('--gradient', `linear-gradient(105deg, ${theme.accent} 0%, ${theme.accent2} 57%, ${theme.accent2} 100%)`);
+    const settingsNow = state.settings || {};
+    if (valid(settingsNow.btnGradientFrom) && valid(settingsNow.btnGradientTo)) root.setProperty('--gradient', `linear-gradient(105deg, ${settingsNow.btnGradientFrom} 0%, ${settingsNow.btnGradientTo} 57%, ${settingsNow.btnGradientTo} 100%)`);
+    document.body.classList.toggle('tags-bg', settingsNow.tagPillBackground === true);
     try { localStorage.setItem('hnmodeq-theme', JSON.stringify({ accent: theme.accent, accent2: theme.accent2, background: theme.background, surface: theme.surface, text: theme.text })); } catch { /* private mode */ }
   }
 
@@ -205,8 +208,19 @@
       C.filterVideos(list.filter(matchesTags), { sort: 'manual' }).forEach((item, index) => { visible.push(item); holder.append(card(item, index)); });
       return holder;
     };
-    if (!sections.length) {
-      grid.append(gridFor(items));
+    if (!sections.length || (state.settings || {}).showSections === false) {
+      let list = items;
+      if (sections.length && (state.settings || {}).showSections === false) {
+        if ((state.settings || {}).shuffleWhenFlat === true) {
+          list = [...items];
+          for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+        } else {
+          list = sections.flatMap(section => items.filter(item => item.sectionId === section.id));
+          const placed = new Set(list.map(item => item.key));
+          list = [...list, ...items.filter(item => !placed.has(item.key))];
+        }
+      }
+      grid.append(gridFor(list));
     } else {
       for (const section of sections) {
         const own = items.filter(item => item.sectionId === section.id);

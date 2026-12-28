@@ -304,6 +304,8 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#tag-filters .tag-filter').count(), 3); // همه + دو تگ
   const allCards = await page.locator('.gallery-card').count();
   assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
+  assert.equal(await page.locator('.gallery-card .card-tag').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // tag pills are background-less by default
+  assert.match(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el, '::after').backgroundImage), /linear-gradient/); // black gradient under cards keeps tags readable
   assert.ok((await page.locator('.profile-sec h3').allInnerTexts()).some(t => t.trim() === 'نرم‌افزارها')); // skills block is headed نرم‌افزارها like the other CV sections
   await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length < n, allCards, { timeout: 10000 });
@@ -333,6 +335,7 @@ const C = require('../gallery-core.js');
   // dialog: tags visible, copy link toast, next button switches video
   await page.locator('.gallery-card').first().click();
   await page.waitForSelector('#video-dialog[open]');
+  assert.equal(await page.evaluate(() => document.getElementById('dialog-prev').parentElement === document.getElementById('dialog-next').parentElement && document.getElementById('dialog-copy').parentElement !== document.getElementById('dialog-prev').parentElement), true); // copy-link sits outside the prev/next group
   assert.ok((await page.locator('#dialog-tags').innerText()).includes('بازیگری')); // video tags shown in player
   const labelBefore = await page.locator('#video-dialog').getAttribute('aria-label');
   await page.locator('#dialog-copy').click();
@@ -371,13 +374,47 @@ const C = require('../gallery-core.js');
   const vp = await context.newPage();
   await vp.goto('http://127.0.0.1:3000/v/demo-1', { waitUntil: 'networkidle' });
   await vp.waitForFunction(() => (document.querySelector('#video-player')?.getAttribute('src') || '').includes('demo'), null, { timeout: 15000 });
-  assert.ok((await vp.locator('#video-title').textContent()).trim().length > 0);
-  assert.ok((await vp.locator('#video-random .video-random-card').count()) >= 1); // random other videos
+  assert.equal(await vp.locator('#video-title').count(), 0); // no visible video title heading
+  assert.equal(await vp.locator('#video-copy').count(), 0); // no copy-link button on the dedicated page
+  assert.ok((await vp.locator('#video-random .video-random-card').count()) >= 1); // suggested other videos
+  assert.equal(await vp.evaluate(async () => {
+    const r = await fetch('/api/gallery?state=1'); const d = (await r.json()).data;
+    const items = Object.entries(d.items || {}).map(([key, it]) => ({ key, ...it }));
+    const eff = it => { const sec = (d.sections || []).find(s => s.id === it.sectionId); const ids = new Set([...(it.tags || []), ...((sec && sec.tags) || [])]); (it.excludedTags || []).forEach(id => ids.delete(id)); return ids; };
+    const target = items.find(it => it.key.includes('demo-1'));
+    if (!target) return false;
+    const tTags = eff(target);
+    if (document.querySelectorAll('#video-tags .card-tag').length !== tTags.size) return false; // tags row under the player shows exactly the effective tags
+    if (tTags.size && !document.querySelector('#video-tags .video-tag-pills')) return false; // in-flow pills container, not the absolute card one
+    const cards = [...document.querySelectorAll('#video-random .video-random-card')];
+    const overlaps = cards.map(a => { const slug = decodeURIComponent((a.getAttribute('href') || '').split('/').pop()); const it = items.find(x => x.key.replace(/\.[^.]+$/, '').split('/').pop() === slug) || items.find(x => x.key.includes(slug)); return it ? [...eff(it)].filter(id => tTags.has(id)).length : -1; });
+    return overlaps.every((n, i) => i === 0 || overlaps[i - 1] >= n); // suggestions ranked by shared tags, descending
+  }), true); // tags under player + tag-ranked suggestions
   assert.equal(await vp.locator('a[href="/"]').textContent().then(t => t.includes('نمونه کارهای بیشتر')), true);
+  assert.equal(await vp.evaluate(() => { const m = document.querySelector('.video-more-link'); const g = document.querySelector('#video-random-wrap'); return !!(m && g && (g.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true); // back-to-gallery link below the suggestions
   assert.ok(await vp.locator('#video-next').isVisible());
   await vp.locator('#video-next').click();
   await vp.waitForFunction(() => location.pathname !== '/v/demo-1' && (document.querySelector('#video-player')?.getAttribute('src') || '').length > 0, null, { timeout: 15000 });
   await vp.close();
+  // flat homepage mode: sections toggle off (no headings, same cards), optional shuffle; sections data untouched
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  const flatCardCount = await page.evaluate(async () => { const r = await fetch('/api/gallery?state=1'); const d = (await r.json()).data; return Object.values(d.items || {}).filter(it => !it.hidden).length; });
+  await admin.locator('#set-showsections').uncheck();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); const d = (await r.json()).data; return d.settings?.showSections === false; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.section-head').count(), 0); // no section headings in flat mode
+  assert.equal(await page.locator('.gallery-card').count(), flatCardCount); // every visible video still shown, one flow
+  await admin.locator('#set-shuffleflat').check();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); const d = (await r.json()).data; return d.settings?.shuffleWhenFlat === true; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('.gallery-card').count(), flatCardCount); // shuffled flat grid keeps every video
+  await admin.locator('#set-showsections').check();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); const d = (await r.json()).data; return d.settings?.showSections === true; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.ok(await page.locator('.section-head').count() >= 1); // headings back when grouping is on
   // bare-domain resume links get https:// instead of resolving under our own domain
   await admin.locator('#cv-fullurl').fill('jobvision.ir/cv/47050951-140900');
   await admin.locator('#save-btn').click();
