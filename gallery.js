@@ -327,13 +327,17 @@
     else return;
     renderTagFilters(); render();
   });
-  $('#dialog-copy')?.addEventListener('click', async () => {
+  const copyBtn = $('#dialog-copy');
+  copyBtn?.addEventListener('click', async () => {
     const item = visible.find(video => video.key === activeKey) || items.find(video => video.key === activeKey);
     if (!item) return;
     const link = `${location.origin}/v/${encodeURIComponent(item.key.replace(/^.*\//, '').replace(/\.[^.]+$/, ''))}`;
     try { await navigator.clipboard.writeText(link); }
     catch { const ta = document.createElement('textarea'); ta.value = link; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch { /* ignore */ } ta.remove(); }
-    showToast('لینک ویدیو کپی شد');
+    showToast('کپی شد!');
+    copyBtn.textContent = 'کپی شد!';
+    clearTimeout(copyBtn._copyTimer);
+    copyBtn._copyTimer = setTimeout(() => { copyBtn.textContent = 'اشتراک گذاری'; }, 1800);
   });
   const stepVideo = dir => {
     const list = visible.length ? visible : items;

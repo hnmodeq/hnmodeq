@@ -11,11 +11,11 @@
   <link rel="icon" href="/assets/favicon.png" type="image/png">
   <link rel="preload" href="/assets/fonts/Vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/Lalezar-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/gallery.css?v=20261230">
+  <link rel="stylesheet" href="/gallery.css?v=20261232">
   <script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
-  <script src="/gallery-core.js?v=20261230" defer></script>
-  <script src="/gallery-data.js?v=20261230" defer></script>
-  <script src="/video.js?v=20261230" defer></script>
+  <script src="/gallery-core.js?v=20261232" defer></script>
+  <script src="/gallery-data.js?v=20261232" defer></script>
+  <script src="/video.js?v=20261232" defer></script>
 </head>
 <body class="gallery-page">
   <main id="gallery-content" class="gallery-main">
@@ -25,10 +25,12 @@
       <section class="video-page-stage" aria-label="پخش ویدیو">
         <div class="video-page-player"><video id="video-player" controls playsinline preload="metadata" disablepictureinpicture controlslist="nopictureinpicture" aria-label="پخش ویدیو"></video></div>
         <p class="video-notfound" id="video-notfound" hidden>این ویدیو پیدا نشد.</p>
-        <div class="video-page-tags" id="video-tags"></div>
-        <div class="video-page-actions">
-          <button type="button" class="button button--secondary button--small" id="video-prev">ویدیوی قبلی</button>
-          <button type="button" class="button button--secondary button--small" id="video-next">ویدیوی بعدی</button>
+        <div class="video-page-bar">
+          <div class="video-page-tags" id="video-tags"></div>
+          <div class="video-page-actions">
+            <button type="button" class="button button--secondary button--small" id="video-prev">ویدیوی قبلی</button>
+            <button type="button" class="button button--secondary button--small" id="video-next">ویدیوی بعدی</button>
+          </div>
         </div>
         <div id="video-random-wrap" hidden>
           <h2 class="video-random-title">ویدیوهای دیگر</h2>

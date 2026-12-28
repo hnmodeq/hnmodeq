@@ -12,11 +12,11 @@
   <link rel="icon" href="/assets/favicon.png" type="image/png">
   <link rel="preload" href="/assets/fonts/Vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/Lalezar-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/gallery.css?v=20261230">
+  <link rel="stylesheet" href="/gallery.css?v=20261232">
   <script>try{var t=JSON.parse(localStorage.getItem('hnmodeq-theme')||'null');if(t){var r=document.documentElement.style,ok=function(v){return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v||'')},s=function(k,v){if(ok(v))r.setProperty(k,v)};s('--bg',t.background);s('--panel',t.surface);s('--text',t.text);s('--purple',t.accent);s('--pink',t.accent2);if(ok(t.accent)&&ok(t.accent2))r.setProperty('--gradient','linear-gradient(105deg,'+t.accent+' 0%,'+t.accent2+' 57%,'+t.accent2+' 100%)');}}catch(e){}</script>
-  <script src="/gallery-core.js?v=20261230" defer></script>
-  <script src="/gallery-data.js?v=20261230" defer></script>
-  <script src="/gallery.js?v=20261230" defer></script>
+  <script src="/gallery-core.js?v=20261232" defer></script>
+  <script src="/gallery-data.js?v=20261232" defer></script>
+  <script src="/gallery.js?v=20261232" defer></script>
 </head>
 <body class="gallery-page">
   <a class="skip-link" href="#gallery-content">رفتن به گالری</a>
@@ -41,11 +41,11 @@
       <div class="video-stage"><video id="gallery-video" controls playsinline preload="metadata" autoplay disablepictureinpicture controlslist="nopictureinpicture" aria-label="پخش ویدیو"></video><div class="video-error" id="video-error" hidden><strong>این ویدیو در دسترس نیست.</strong><p>ممکن است فایل حذف شده باشد یا مرورگر این فرمت را پشتیبانی نکند.</p><a id="video-direct" target="_blank" rel="noopener">باز کردن فایل ویدیو ↗</a></div></div>
       <div class="dialog-bar">
         <div class="dialog-tags" id="dialog-tags"></div>
-        <button type="button" id="dialog-copy" class="dialog-copy-btn">کپی لینک ویدیو</button>
         <div class="dialog-actions">
-          <button type="button" id="dialog-prev" aria-label="ویدیوی قبلی">قبلی</button>
-          <button type="button" id="dialog-next" aria-label="ویدیوی بعدی">بعدی</button>
+          <button type="button" id="dialog-prev" aria-label="ویدیوی قبلی">ویدیوی قبلی</button>
+          <button type="button" id="dialog-next" aria-label="ویدیوی بعدی">ویدیوی بعدی</button>
         </div>
+        <div class="dialog-share-row"><button type="button" id="dialog-copy" class="dialog-copy-btn">اشتراک گذاری</button></div>
       </div>
     </div>
   </dialog>
