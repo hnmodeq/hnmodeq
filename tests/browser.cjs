@@ -304,6 +304,7 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#tag-filters .tag-filter').count(), 3); // همه + دو تگ
   const allCards = await page.locator('.gallery-card').count();
   assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
+  assert.ok((await page.locator('.profile-sec h3').allInnerTexts()).some(t => t.trim() === 'نرم‌افزارها')); // skills block is headed نرم‌افزارها like the other CV sections
   await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length < n, allCards, { timeout: 10000 });
   const actingCards = await page.locator('.gallery-card').count();
@@ -312,6 +313,21 @@ const C = require('../gallery-core.js');
   await page.waitForTimeout(600);
   const bothCards = await page.locator('.gallery-card').count();
   assert.ok(bothCards >= 1 && bothCards <= actingCards); // only videos having BOTH tags
+  await page.locator('#tag-filters .tag-filter-all').click();
+  await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
+  // per-video exclusion: a section tag can be turned off for a single video
+  const firstChipAfter = admin.locator('.section-block .video-chip').first();
+  await firstChipAfter.locator('[data-chip-tag]', { hasText: 'ادیت' }).click(); // ادیت came from the section; turn it off for this video only
+  assert.equal(await firstChipAfter.locator('[data-chip-tag].is-on').count(), 1); // only بازیگری remains on for this video
+  const siblingChip = admin.locator('.section-block .video-chip').nth(1);
+  assert.match((await siblingChip.locator('[data-chip-tag]', { hasText: 'ادیت' }).getAttribute('class')) || '', /is-on/); // sibling video still has the section tag on
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const d = v.data; const editing = d.tags?.find(t => t.title === 'ادیت'); return editing && Object.values(d.items || {}).some(it => Array.isArray(it.excludedTags) && it.excludedTags.includes(editing.id)); }, null, { timeout: 15000 }); // exclusion persisted
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click();
+  await page.waitForTimeout(600);
+  const editCards = await page.locator('.gallery-card').count();
+  assert.ok(editCards >= 1 && editCards < allCards); // excluded video filtered out, siblings still match
   await page.locator('#tag-filters .tag-filter-all').click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
   // dialog: tags visible, copy link toast, next button switches video

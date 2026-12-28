@@ -101,7 +101,7 @@
     const metaLine = (title, meta) => `${title ? `<div class="cv-item-title">${C.esc(title)}</div>` : ''}${meta ? `<div class="cv-item-meta">${C.esc(meta)}</div>` : ''}`;
     const blocks = {
       about: about && !hidden.has('about') ? `<p class="profile-about">${C.esc(about)}</p>` : '',
-      skills: skills.length && !hidden.has('skills') ? `<div class="profile-skills">${skills.map(skillRow).join('')}</div>` : '',
+      skills: sec('skills', 'نرم‌افزارها', skills.length ? `<div class="profile-skills">${skills.map(skillRow).join('')}</div>` : ''),
       contacts: contacts.length && !hidden.has('contacts') ? `<ul class="profile-contacts">${contacts.map(contact => `<li><span>${C.esc(contact.label)}</span>${contact.href ? `<a href="${C.esc(contact.href)}"${contact.external ? ' target="_blank" rel="noopener"' : ''}${contact.ltr ? ' dir="ltr"' : ''}>${C.esc(contact.text)}</a>` : `<span class="profile-contact-text">${C.esc(contact.text)}</span>`}</li>`).join('')}</ul>` : '',
       achievements: sec('achievements', 'دستاوردها', achievements.length ? `<ul class="cv-checks">${achievements.map(item => `<li>${C.esc(item)}</li>`).join('')}</ul>` : ''),
       languages: sec('languages', 'زبان‌ها', languages.length ? `<ul class="cv-lines">${languages.map(lang => `<li><span>${C.esc(lang.name)}</span>${C.safe(lang.level) ? `<small>${C.esc(lang.level)}</small>` : ''}</li>`).join('')}</ul>` : ''),

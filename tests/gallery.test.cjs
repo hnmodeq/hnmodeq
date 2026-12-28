@@ -146,7 +146,7 @@ test('gallery is the homepage and no hover play icon exists', () => {
   assert.match(adminJs, /data-move-skill/); // skill reorder controls
   assert.equal(fs.existsSync(path.join(root, 'video.html')), true); // dedicated shareable video page
   const vercelCfg = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
-  assert.ok(vercelCfg.rewrites.some(r => r.source === '/v/:video' && r.destination === '/video.html')); // /v/:video route
+  assert.ok(vercelCfg.rewrites.some(r => r.source === '/v/:video' && r.destination === '/video')) // clean path: /video.html would 308 under cleanUrls and break the slug; // /v/:video route
   assert.match(css, /\.profile-contacts a\{color:var\(--purple\)/); // contact links follow the chosen accent
   assert.equal(css.includes('#e9d5ff'), false); // no hardcoded lavender contact color
   assert.equal(css.includes('#e879f9'), false); // no hardcoded magenta contact hover
@@ -268,6 +268,11 @@ test('profile defaults merge under saved profile values', () => {
   assert.deepEqual(tagState.tags, [{ id: 't1', title: 'بازیگری', color: '#ff0000' }]); // empty-title tag dropped, color normalized
   assert.deepEqual(tagState.items['1.mp4'].tags, ['t1']); // unknown tag ids filtered
   assert.deepEqual(C.effectiveTags(tagState, { sectionId: 's1', tags: [] }).map(tag => tag.id), ['t1']); // section-level tag inherited
+  const exclState = C.normalizeState({ tags: [{ id: 't1', title: 'بازیگری', color: '#ff0000' }], items: { '1.mp4': { sectionId: 's1', tags: [], excludedTags: ['t1', 'ghost'] }, '2.mp4': { sectionId: 's1', tags: ['t1'], excludedTags: ['t1'] } }, sections: [{ id: 's1', tags: ['t1'] }] });
+  assert.deepEqual(exclState.items['1.mp4'].excludedTags, ['t1']); // excludedTags kept, unknown ids filtered
+  assert.deepEqual(C.effectiveTags(exclState, exclState.items['1.mp4']).map(tag => tag.id), []); // section tag turned off for this one video
+  assert.deepEqual(C.effectiveTags(exclState, exclState.items['2.mp4']).map(tag => tag.id), []); // exclusion also suppresses an own tag
+  assert.deepEqual(C.effectiveTags(exclState, { sectionId: 's1', tags: [] }).map(tag => tag.id), ['t1']); // sibling videos still inherit the section tag
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: 'jobvision.ir/cv/47050951-140900' } } }).settings.profile.fullResumeUrl, 'https://jobvision.ir/cv/47050951-140900'); // bare domain gets https://
   assert.equal(C.normalizeState({ settings: { profile: { fullResumeUrl: '/cv.pdf' } } }).settings.profile.fullResumeUrl, '/cv.pdf'); // internal paths untouched
   assert.equal(fresh.settings.cvTextSize, 'md');
