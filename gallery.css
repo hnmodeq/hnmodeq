@@ -142,3 +142,23 @@ body.tags-bg .card-tag{background:color-mix(in srgb,var(--tag) 45%,rgba(0,0,0,.7
 .video-more-link{display:inline-block;margin-top:24px;color:var(--text);font-size:13px;font-weight:800;text-decoration:none}
 .video-more-link:hover{color:var(--pink);text-decoration:underline}
 .video-notfound{margin:30px 0;color:var(--muted);font-size:15px;font-weight:700;text-align:center}
+
+/* filter chips: background-less by default; the tags-bg admin toggle restores the fills */
+.tag-filter{background:transparent}
+.tag-filter.is-on{background:transparent;border-color:var(--tag,var(--purple))}
+.tag-filter-all.is-on{background:transparent;border-color:var(--purple);color:var(--purple)}
+body.tags-bg .tag-filter{background:var(--panel)}
+body.tags-bg .tag-filter.is-on{background:color-mix(in srgb,var(--tag) 26%,var(--panel))}
+body.tags-bg .tag-filter-all.is-on{background:var(--gradient);color:#14141c}
+/* player dialog bar: gradient anchored at the very bottom of the bar, underneath the texts */
+.dialog-bar{background:linear-gradient(to top,rgba(0,0,0,.68),rgba(0,0,0,.32) 55%,transparent);padding:30px 12px 12px}
+.dialog-copy-btn{flex-basis:100%;margin-inline-start:auto}
+.dialog-copy-btn:hover{border-color:transparent}
+/* dedicated video page: tags and prev/next share one row (tags right, buttons left) */
+.video-page-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.video-page-bar .video-page-tags{margin-top:0}
+.video-page-bar .video-page-actions{margin-inline-start:auto;margin-top:0}
+
+/* share button: own sub-row under prev/next, hug inline-end without stretching */
+.dialog-share-row{flex-basis:100%;display:flex}
+.dialog-copy-btn{flex-basis:auto}

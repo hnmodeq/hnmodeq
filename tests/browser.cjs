@@ -305,6 +305,7 @@ const C = require('../gallery-core.js');
   const allCards = await page.locator('.gallery-card').count();
   assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
   assert.equal(await page.locator('.gallery-card .card-tag').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // tag pills are background-less by default
+  assert.equal(await page.locator('#tag-filters .tag-filter').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // filter chips are background-less too
   assert.match(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el, '::before').backgroundImage), /linear-gradient/); // black gradient under cards keeps tags readable
   assert.ok((await page.locator('.profile-sec h3').allInnerTexts()).some(t => t.trim() === 'نرم‌افزارها')); // skills block is headed نرم‌افزارها like the other CV sections
   await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
@@ -335,11 +336,15 @@ const C = require('../gallery-core.js');
   // dialog: tags visible, copy link toast, next button switches video
   await page.locator('.gallery-card').first().click();
   await page.waitForSelector('#video-dialog[open]');
-  assert.equal(await page.evaluate(() => document.getElementById('dialog-prev').parentElement === document.getElementById('dialog-next').parentElement && document.getElementById('dialog-copy').parentElement !== document.getElementById('dialog-prev').parentElement), true); // copy-link sits outside the prev/next group
+  assert.equal(await page.evaluate(() => document.getElementById('dialog-prev').parentElement === document.getElementById('dialog-next').parentElement && document.getElementById('dialog-copy').parentElement !== document.getElementById('dialog-prev').parentElement), true); // share button sits outside the prev/next group
+  assert.equal(await page.evaluate(() => { const c = document.getElementById('dialog-copy').getBoundingClientRect(); const n = document.getElementById('dialog-next').getBoundingClientRect(); return c.top > n.bottom - 4; }), true); // share button is on its own row under prev/next
+  assert.equal((await page.locator('#dialog-prev').innerText()).trim(), 'ویدیوی قبلی');
+  assert.equal((await page.locator('#dialog-copy').innerText()).trim(), 'اشتراک گذاری');
   assert.ok((await page.locator('#dialog-tags').innerText()).includes('بازیگری')); // video tags shown in player
   const labelBefore = await page.locator('#video-dialog').getAttribute('aria-label');
   await page.locator('#dialog-copy').click();
   await page.waitForFunction(() => document.querySelector('#gallery-toast')?.classList.contains('is-visible') && document.querySelector('#gallery-toast')?.textContent.includes('کپی شد'), null, { timeout: 10000 });
+  assert.equal((await page.locator('#dialog-copy').innerText()).trim(), 'کپی شد!'); // the button itself shows the confirmation
   await page.locator('#dialog-next').click();
   await page.waitForFunction(before => document.querySelector('#video-dialog')?.getAttribute('aria-label') !== before, labelBefore, { timeout: 10000 });
   await page.keyboard.press('Escape');
@@ -390,6 +395,7 @@ const C = require('../gallery-core.js');
     const overlaps = cards.map(a => { const slug = decodeURIComponent((a.getAttribute('href') || '').split('/').pop()); const it = items.find(x => x.key.replace(/\.[^.]+$/, '').split('/').pop() === slug) || items.find(x => x.key.includes(slug)); return it ? [...eff(it)].filter(id => tTags.has(id)).length : -1; });
     return overlaps.every((n, i) => i === 0 || overlaps[i - 1] >= n); // suggestions ranked by shared tags, descending
   }), true); // tags under player + tag-ranked suggestions
+  assert.equal(await vp.evaluate(() => { const t = document.querySelector('#video-tags').getBoundingClientRect(); const a = document.querySelector('.video-page-actions').getBoundingClientRect(); return Math.abs(t.top - a.top) < 40 && a.right <= t.left + 4; }), true); // tags and prev/next share one row: tags right, buttons left
   assert.equal(await vp.locator('a[href="/"]').textContent().then(t => t.includes('نمونه کارهای بیشتر')), true);
   assert.equal(await vp.evaluate(() => { const m = document.querySelector('.video-more-link'); const g = document.querySelector('#video-random-wrap'); return !!(m && g && (g.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true); // back-to-gallery link below the suggestions
   assert.ok(await vp.locator('#video-next').isVisible());
