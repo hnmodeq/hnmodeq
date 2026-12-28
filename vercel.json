@@ -41,6 +41,10 @@
   },
   "rewrites": [
     {
+      "source": "/v/:video",
+      "destination": "/video.html"
+    },
+    {
       "source": "/admin",
       "destination": "/gallery-admin"
     }

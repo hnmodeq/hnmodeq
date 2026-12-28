@@ -165,7 +165,7 @@ async function get(req, res) {
   if (req.query?.state) {
     const current = await readState();
     if (!current) return reply(res, 404, { error: 'نشست ذخیره‌شده‌ای نیست.', code: 'STATE_NOT_FOUND' });
-    return reply(res, 200, current, 'public, s-maxage=10, stale-while-revalidate=30');
+    return reply(res, 200, current, 'no-store');
   }
   if (req.query?.probe) {
     const all = await inventory();

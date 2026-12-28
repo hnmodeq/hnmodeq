@@ -48,7 +48,7 @@
   async function saveNow() {
     if (saving || !isDirty) return;
     const focusedEl = document.activeElement;
-    if (focusedEl && previewEl?.contains(focusedEl) && syncEditable(focusedEl.closest?.('[data-edit], [data-edit-list], [data-edit-extra]') || (focusedEl.id === 'cv-fullurl' ? focusedEl : null))) markDirty();
+    if (focusedEl && previewEl?.contains(focusedEl) && syncEditable(focusedEl.closest?.('[data-edit], [data-edit-list], [data-edit-extra], [data-edit-cert]') || (focusedEl.id === 'cv-fullurl' ? focusedEl : null))) markDirty();
     saving = true; updateSaveBar();
     const payload = clone(state);
     payload.settings = { ...(payload.settings || {}), sectionsSeeded: true, layoutVersion: 2, profileVersion: 2 };
@@ -92,7 +92,10 @@
     const options = secs.length
       ? secs.map(section => `<option value="${esc(section.id)}"${item.sectionId === section.id ? ' selected' : ''}>${esc(section.nameFa || 'بخش بدون نام')}</option>`).join('')
       : '<option value="">بدون بخش</option>';
-    el.innerHTML = `${item.hidden ? '<span class="chip-hidden-badge">مخفی</span>' : ''}<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><select class="move-select" aria-label="انتقال به بخش">${options}</select><span class="chip-actions">${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn" data-hide>${item.hidden ? 'نمایش' : 'مخفی'}</button><button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>`;
+    const tagList = Array.isArray(state.tags) ? state.tags : [];
+    const itemTags = Array.isArray(item.tags) ? item.tags : [];
+    const tagsRow = tagList.length ? `<span class="chip-tags">${tagList.map(tag => `<button type="button" class="chip-tag${itemTags.includes(tag.id) ? ' is-on' : ''}" data-chip-tag="${esc(tag.id)}" style="--tag:${esc(tag.color)}" title="${esc(tag.title)}"><i></i>${esc(tag.title)}</button>`).join('')}</span>` : '';
+    el.innerHTML = `${item.hidden ? '<span class="chip-hidden-badge">مخفی</span>' : ''}<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><select class="move-select" aria-label="انتقال به بخش">${options}</select><span class="chip-actions">${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn" data-hide>${item.hidden ? 'نمایش' : 'مخفی'}</button><button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>${tagsRow}`;
     el.addEventListener('mousedown', event => { if (event.target.matches('input, select, button, textarea')) el.draggable = false; });
     el.addEventListener('mouseup', () => { el.draggable = true; });
     el.addEventListener('dragstart', event => { event.dataTransfer.setData('text/plain', item.key); event.dataTransfer.effectAllowed = 'move'; el.classList.add('is-dragging'); });
@@ -103,6 +106,7 @@
   function sectionBlock(section, index, own) {
     const block = document.createElement('section');
     block.className = 'section-block admin-panel'; block.dataset.sectionId = section.id;
+    const secTagsRow = `<div class="sec-tags"><span>تگ‌های این بخش:</span>${(section.tags || []).map(id => { const t = (state.tags || []).find(tag => tag.id === id); return t ? `<span class="sec-tag-pill" style="--tag:${esc(t.color)}"><i></i>${esc(t.title)}<button type="button" data-sec-tag-remove="${esc(id)}" data-sec-tag-remove-sec="${esc(section.id)}" aria-label="حذف تگ از بخش">×</button></span>` : ''; }).join('')}<select class="sec-tag-select" data-sec-tag-select="${esc(section.id)}" aria-label="الحاق تگ به بخش"><option value="">+ الحاق تگ به این بخش</option>${(state.tags || []).filter(tag => !(section.tags || []).includes(tag.id)).map(tag => `<option value="${esc(tag.id)}">${esc(tag.title)}</option>`).join('')}</select></div>`;
     block.innerHTML = `<div class="section-edit">
       <label>نام بخش (فارسی)<input class="sec-name-fa" value="${esc(section.nameFa || '')}" placeholder="مثلاً موشن گرافیک" maxlength="80"></label>
       <label class="sec-desc-label">توضیحات بخش<textarea class="sec-desc" rows="2" maxlength="400" placeholder="توضیح کوتاه این بخش…">${esc(section.description || '')}</textarea></label>
@@ -114,6 +118,7 @@
         <span class="sec-count">${fa(own.length)} ویدیو</span>
       </div>
     </div>
+    ${secTagsRow}
     <div class="section-videos dropzone" data-section="${esc(section.id)}"></div>`;
     const zone = block.querySelector('.section-videos');
     if (own.length) own.forEach(item => zone.append(chip(item)));
@@ -167,7 +172,8 @@
     const eyeSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.7"/></svg>';
     const eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4l16 16M10 6.2A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17.2 17.2 0 0 1-2.6 3.2M6.4 8.2A17 17 0 0 0 2.5 12S6 18 12 18c1.2 0 2.3-.2 3.2-.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
     const secToggle = key => { const off = hiddenSecs.has(key); return `<button type="button" class="sec-toggle${off ? ' is-off' : ''}" data-toggle-sec="${key}" title="${off ? 'نمایش این بخش در سایت' : 'مخفی کردن این بخش از سایت'}" aria-label="${off ? 'نمایش این بخش در سایت' : 'مخفی کردن این بخش از سایت'}">${off ? eyeOffSvg : eyeSvg}</button>`; };
-    const sec = (key, title, body) => `<div class="profile-sec${hiddenSecs.has(key) ? ' is-sec-hidden' : ''}"><h3>${title}${secToggle(key)}</h3>${body}</div>`;
+    const secMoves = key => `<span class="sec-moves"><button type="button" data-move-sec="${key}" data-dir="-1" title="انتقال به بالا" aria-label="انتقال بخش به بالا">↑</button><button type="button" data-move-sec="${key}" data-dir="1" title="انتقال به پایین" aria-label="انتقال بخش به پایین">↓</button></span>`;
+    const sec = (key, title, body) => `<div class="profile-sec${hiddenSecs.has(key) ? ' is-sec-hidden' : ''}"><h3>${title}${secToggle(key)}${secMoves(key)}</h3>${body}</div>`;
     const avatar = C.safe(state.settings.brandImage);
     const avatarHtml = `<div class="cv-avatar-wrap" title="برای تغییر عکس کلیک کنید">${avatar ? `<img class="profile-avatar" src="${C.esc(avatar)}" alt="">` : '<span class="cv-avatar-ph">افزودن عکس پروفایل</span>'}<span class="cv-avatar-hint">تغییر عکس</span>${avatar ? '<button type="button" class="cv-remove-avatar" data-cv-remove-avatar title="حذف عکس" aria-label="حذف عکس">×</button>' : ''}</div>`;
     const contactDefs = [['email', 'ایمیل'], ['instagram', 'اینستاگرام'], ['linkedin', 'لینکدین'], ['telegram', 'تلگرام'], ['website', 'وب‌سایت'], ['phone', 'موبایل'], ['location', 'مکان']];
@@ -178,7 +184,7 @@
     const skillPct = level => /پیشرفته|حرفه/.test(level) ? 100 : /متوسط/.test(level) ? 65 : /مقدماتی/.test(level) ? 35 : level ? 50 : 0;
     const skillsHtml = skills.map((skill, i) => {
       const level = C.safe(skill && skill.level);
-      return `<div class="skill-row cv-item">${delBtn('skills', i)}<div class="skill-row-head"><span class="skill-name" dir="ltr" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="name" data-ph="نام نرم‌افزار"`)}>${C.esc(C.safe(skill && skill.name))}</span><span class="skill-level" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="level" data-ph="سطح"`)}>${C.esc(level)}</span></div>${level ? `<div class="skill-bar"><i style="width:${skillPct(level)}%"></i></div>` : ''}</div>`;
+      return `<div class="skill-row cv-item">${delBtn('skills', i)}<span class="cv-moves"><button type="button" data-move-skill="${i}" data-dir="-1" title="انتقال به بالا" aria-label="انتقال مهارت به بالا">↑</button><button type="button" data-move-skill="${i}" data-dir="1" title="انتقال به پایین" aria-label="انتقال مهارت به پایین">↓</button></span><div class="skill-row-head"><span class="skill-name" dir="ltr" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="name" data-ph="نام نرم‌افزار"`)}>${C.esc(C.safe(skill && skill.name))}</span><span class="skill-level" ${ed(`data-edit-list="skills" data-idx="${i}" data-field="level" data-ph="سطح"`)}>${C.esc(level)}</span></div>${level ? `<div class="skill-bar"><i style="width:${skillPct(level)}%"></i></div>` : ''}</div>`;
     }).join('') + addBtn('skills', 'افزودن نرم‌افزار');
     const linesHtml = (key, label, ph) => {
       const items = Array.isArray(profile[key]) ? profile[key] : [];
@@ -196,21 +202,38 @@
       const items = Array.isArray(profile[key]) ? profile[key] : [];
       return items.map((item, i) => `<div class="cv-item">${delBtn(key, i)}<div class="cv-item-title" ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="${titleField}" data-ph="${titlePh}"`)}>${C.esc(C.safe(item && item[titleField]))}</div>${key === 'education' ? metaPair(key, i, C.safe(item && item.org), C.safe(item && item.period)) : `<div class="cv-item-meta" ${ed(`data-edit-list="${key}" data-idx="${i}" data-field="meta" data-ph="توضیح کوتاه"`)}>${C.esc(C.safe(item && item.meta))}</div>`}</div>`).join('') + addBtn(key, addLabel);
     };
+    const certsList = Array.isArray(profile.certificates) ? profile.certificates : [];
+    const blocks = {
+      about: `<div class="cv-block${hiddenSecs.has('about') ? ' is-sec-hidden' : ''}">${secToggle('about')}${secMoves('about')}<p class="profile-about" ${ed('data-edit="about" data-multiline="true" data-ph="درباره من…"')}>${C.esc(C.safe(profile.about))}</p></div>`,
+      skills: `<div class="cv-block${hiddenSecs.has('skills') ? ' is-sec-hidden' : ''}">${secToggle('skills')}${secMoves('skills')}<div class="profile-skills">${skillsHtml}</div></div>`,
+      contacts: `<div class="cv-block${hiddenSecs.has('contacts') ? ' is-sec-hidden' : ''}">${secToggle('contacts')}${secMoves('contacts')}${contactsHtml}</div>`,
+      achievements: sec('achievements', 'دستاوردها', linesHtml('achievements', 'افزودن دستاورد', 'دستاورد جدید')),
+      languages: sec('languages', 'زبان‌ها', languagesHtml),
+      experiences: sec('experiences', 'سوابق کاری', experiencesHtml),
+      education: sec('education', 'تحصیلات', rowsHtml('education', 'degree', 'مدرک / رشته', 'افزودن تحصیل')),
+      courses: sec('courses', 'دوره‌های آموزشی', rowsHtml('courses', 'title', 'عنوان دوره', 'افزودن دوره آموزشی')),
+      projects: sec('projects', 'پروژه‌ها و تجربیات', rowsHtml('projects', 'title', 'عنوان پروژه', 'افزودن پروژه')),
+      softSkills: sec('softSkills', 'مهارت‌های تکمیلی', linesHtml('softSkills', 'افزودن مهارت', 'مهارت جدید')),
+      certificates: sec('certificates', 'گواهی‌های اخذ شده', `<div class="certs-grid">${certsList.map((cert, i) => `<span class="cert-thumb cert-thumb-admin"><img src="${C.esc(cert.url)}" alt="${C.esc(cert.title || 'گواهی')}"><button type="button" class="cv-del" data-remove-cert="${i}" title="حذف گواهی" aria-label="حذف گواهی">×</button><span class="cert-title" ${ed(`data-edit-cert="${i}" data-ph="عنوان گواهی"`)}>${C.esc(C.safe(cert.title))}</span></span>`).join('')}</div><button type="button" class="cv-add-btn" data-add-cert="1">+ افزودن گواهی (تصویر)</button>`)
+    };
+    const orderNow = (Array.isArray(profile.sectionOrder) && profile.sectionOrder.length ? profile.sectionOrder : Object.keys(blocks));
     preview.innerHTML = avatarHtml
       + `<h2 class="profile-name" ${ed('data-edit="name" data-ph="نام و نام خانوادگی"')}>${C.esc(C.safe(profile.name))}</h2>`
       + `<p class="profile-job" ${ed('data-edit="jobTitle" data-ph="عنوان شغلی"')}>${C.esc(C.safe(profile.jobTitle))}</p>`
-      + `<div class="cv-block${hiddenSecs.has('about') ? ' is-sec-hidden' : ''}">${secToggle('about')}<p class="profile-about" ${ed('data-edit="about" data-multiline="true" data-ph="درباره من…"')}>${C.esc(C.safe(profile.about))}</p></div>`
-      + `<div class="cv-block${hiddenSecs.has('skills') ? ' is-sec-hidden' : ''}">${secToggle('skills')}<div class="profile-skills">${skillsHtml}</div></div>`
-      + `<div class="cv-block${hiddenSecs.has('contacts') ? ' is-sec-hidden' : ''}">${secToggle('contacts')}${contactsHtml}</div>`
-      + sec('achievements', 'دستاوردها', linesHtml('achievements', 'افزودن دستاورد', 'دستاورد جدید'))
-      + sec('languages', 'زبان‌ها', languagesHtml)
-      + sec('experiences', 'سوابق کاری', experiencesHtml)
-      + sec('education', 'تحصیلات', rowsHtml('education', 'degree', 'مدرک / رشته', 'افزودن تحصیل'))
-      + sec('courses', 'دوره‌های آموزشی', rowsHtml('courses', 'title', 'عنوان دوره', 'افزودن دوره آموزشی'))
-      + sec('projects', 'پروژه‌ها و تجربیات', rowsHtml('projects', 'title', 'عنوان پروژه', 'افزودن پروژه'))
-      + sec('softSkills', 'مهارت‌های تکمیلی', linesHtml('softSkills', 'افزودن مهارت', 'مهارت جدید'))
+      + orderNow.map(key => blocks[key] || '').join('')
       + `<a class="profile-full" href="#" ${ed('data-edit="fullResumeText" data-ph="متن دکمه"')}>${C.esc(C.safe(profile.fullResumeText) || 'مشاهده رزومه کامل')} ↗</a>`
       + `<div class="cv-url-row"><span>لینک دکمه:</span><input id="cv-fullurl" dir="ltr" value="${C.esc(C.safe(profile.fullResumeUrl))}" placeholder="https://…"></div>`;
+  }
+  function renderTags() {
+    const list = $('#tags-list'); if (!list) return;
+    const tags = Array.isArray(state.tags) ? state.tags : [];
+    const countOf = id => items.filter(item => C.effectiveTags(state, item).some(tag => tag.id === id)).length;
+    list.innerHTML = tags.length ? tags.map(tag => `<div class="tag-row" data-tag-row="${esc(tag.id)}">
+      <input type="color" class="tag-color" value="${esc(tag.color)}" aria-label="رنگ تگ">
+      <input type="text" class="tag-title" value="${esc(tag.title)}" maxlength="40" aria-label="عنوان تگ">
+      <span class="tag-count">${fa(countOf(tag.id))} ویدیو</span>
+      <button type="button" class="button button--danger button--small" data-tag-delete="${esc(tag.id)}">حذف تگ</button>
+    </div>`).join('') : '<p class="panel-hint">هنوز تگی ساخته نشده است.</p>';
   }
   function renderPlayerSettings() {
     const settings = state.settings || {};
@@ -236,7 +259,7 @@
     const wrap = $('#sections');
     wrap.replaceChildren();
     secs.forEach((section, index) => wrap.append(sectionBlock(section, index, list.filter(item => item.sectionId === section.id))));
-    renderPlayerSettings(); renderProfileSettings(); renderThemeSettings();
+    renderPlayerSettings(); renderProfileSettings(); renderThemeSettings(); renderTags();
   }
 
   // Move a chip visually into its new zone right away (no re-render,
@@ -460,6 +483,15 @@
     const lbl = document.getElementById('profile-cvradius-val'); if (lbl) lbl.textContent = `${v}px`;
     markDirty();
   });
+  $('#tag-add')?.addEventListener('click', () => {
+    const titleEl = $('#tag-new-title'), colorEl = $('#tag-new-color');
+    const title = titleEl.value.trim(); if (!title) { titleEl.focus(); return; }
+    if (!Array.isArray(state.tags)) state.tags = [];
+    state.tags.push({ id: C.uniqueId(), title, color: (colorEl && colorEl.value) || '#ffcf40' });
+    titleEl.value = '';
+    render(); markDirty();
+    toast('تگ ساخته شد؛ حالا روی ویدیوها فعالش کنید یا به یک بخش الحاق کنید.');
+  });
   const previewEl = document.getElementById('cv-preview');
   previewEl?.addEventListener('click', event => {
     const tog = event.target.closest('[data-toggle-sec]');
@@ -536,6 +568,25 @@
       previewEl.querySelector(`[data-edit-list="${key}"][data-idx="${profileArr(key).length - 1}"]`)?.focus();
       return;
     }
+    const moveSec = event.target.closest('[data-move-sec]');
+    if (moveSec) {
+      const order = profileArr('sectionOrder');
+      const at = order.indexOf(moveSec.dataset.moveSec), to = at + Number(moveSec.dataset.dir || 0);
+      if (at >= 0 && to >= 0 && to < order.length) { [order[at], order[to]] = [order[to], order[at]]; }
+      renderCvPreview(true); markDirty();
+      return;
+    }
+    const moveSkill = event.target.closest('[data-move-skill]');
+    if (moveSkill) {
+      const list = profileArr('skills');
+      const at = Number(moveSkill.dataset.moveSkill), to = at + Number(moveSkill.dataset.dir || 0);
+      if (to >= 0 && to < list.length) { [list[at], list[to]] = [list[to], list[at]]; }
+      renderCvPreview(true); markDirty();
+      return;
+    }
+    if (event.target.closest('[data-add-cert]')) { document.getElementById('cv-cert-file')?.click(); return; }
+    const removeCert = event.target.closest('[data-remove-cert]');
+    if (removeCert) { profileArr('certificates').splice(Number(removeCert.dataset.removeCert), 1); renderCvPreview(true); markDirty(); return; }
     if (event.target.closest('.cv-avatar-wrap')) { document.getElementById('profile-file')?.click(); return; }
     if (event.target.closest('a')) event.preventDefault();
   });
@@ -551,32 +602,40 @@
       return true;
     }
     const text = el.innerText.replace(/\u00a0/g, ' ').trim();
+    const faText = C.toFaDigits(text);
     if (el.dataset.edit) {
-      state.settings.profile = { ...(state.settings.profile || {}), [el.dataset.edit]: text };
+      const latinKeys = ['email', 'instagram', 'linkedin', 'telegram', 'website'];
+      state.settings.profile = { ...(state.settings.profile || {}), [el.dataset.edit]: latinKeys.includes(el.dataset.edit) ? text : faText };
+      return true;
+    }
+    if (el.dataset.editCert !== undefined) {
+      const certs = profileArr('certificates'), idx = Number(el.dataset.editCert);
+      if (!(idx in certs)) return false;
+      certs[idx] = { ...certs[idx], title: faText };
       return true;
     }
     if (el.dataset.editExtra) {
       const extras = profileArr('extraContacts'), idx = Number(el.dataset.editExtra);
       if (!(idx in extras)) return false;
-      extras[idx][el.dataset.field] = text;
+      extras[idx][el.dataset.field] = el.dataset.field === 'value' && (/^https?:\/\//i.test(text) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) ? text : faText;
       return true;
     }
     if (el.dataset.editList) {
       const list = profileArr(el.dataset.editList), idx = Number(el.dataset.idx), field = el.dataset.field;
       if (Number.isNaN(idx) || !(idx in list)) return false;
-      if (field === 'text') list[idx] = text;
-      else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = text; }
-      else list[idx][field] = text;
+      if (field === 'text') list[idx] = faText;
+      else if (field === 'bullets') { if (!Array.isArray(list[idx].bullets)) list[idx].bullets = []; list[idx].bullets[Number(el.dataset.bullet)] = faText; }
+      else list[idx][field] = faText;
       return true;
     }
     return false;
   }
   previewEl?.addEventListener('input', event => {
-    const el = event.target.id === 'cv-fullurl' ? event.target : event.target.closest('[data-edit], [data-edit-list], [data-edit-extra]');
+    const el = event.target.id === 'cv-fullurl' ? event.target : event.target.closest('[data-edit], [data-edit-list], [data-edit-extra], [data-edit-cert]');
     if (el && syncEditable(el)) markDirty();
   });
   previewEl?.addEventListener('focusout', event => {
-    const el = event.target.closest?.('[data-edit], [data-edit-list], [data-edit-extra]') || (event.target.id === 'cv-fullurl' ? event.target : null);
+    const el = event.target.closest?.('[data-edit], [data-edit-list], [data-edit-extra], [data-edit-cert]') || (event.target.id === 'cv-fullurl' ? event.target : null);
     if (el && syncEditable(el)) markDirty();
   });
   function applyAdminTheme() {
@@ -612,9 +671,21 @@
     try { const result = await uploadFile(file, true); state.settings.brandImage = result.url; renderProfileSettings(); markDirty(); toast('تصویر انتخاب شد؛ برای اعمال در سایت «ذخیره و اعمال» را بزنید.'); }
     catch (error) { toastError(error); }
   });
+  $('#cv-cert-file')?.addEventListener('change', async event => {
+    const file = event.target.files[0]; event.target.value = '';
+    if (!file) return;
+    try { const result = await uploadFile(file, true); profileArr('certificates').push({ url: result.url, title: '' }); renderCvPreview(true); markDirty(); toast('تصویر گواهی انتخاب شد؛ برای اعمال در سایت «ذخیره و اعمال» را بزنید.'); }
+    catch (error) { toastError(error); }
+  });
 
   workspace.addEventListener('input', event => {
     const target = event.target;
+    if (target.classList.contains('tag-title') || target.classList.contains('tag-color')) {
+      const id = target.closest('[data-tag-row]')?.dataset.tagRow;
+      const tag = (state.tags || []).find(t => t.id === id);
+      if (tag) { if (target.classList.contains('tag-title')) tag.title = target.value; else tag.color = target.value; markDirty(); }
+      return;
+    }
     if (!(target.classList.contains('sec-name-fa') || target.classList.contains('sec-desc'))) return;
     const block = target.closest('.section-block'), id = block?.dataset.sectionId;
     const section = sections().find(value => value.id === id);
@@ -625,7 +696,11 @@
   });
   workspace.addEventListener('change', event => {
     const target = event.target;
-    if (target.classList.contains('chip-title')) {
+    if (target.classList.contains('sec-tag-select')) {
+      const sec = sections().find(value => value.id === target.dataset.secTagSelect);
+      if (sec && target.value) sec.tags = [...new Set([...(sec.tags || []), target.value])];
+      render(); markDirty();
+    } else if (target.classList.contains('chip-title')) {
       const key = target.closest('.video-chip')?.dataset.key, value = target.value.trim();
       if (key && value) { state.items[key] = { ...(state.items[key] || {}), title: value }; markDirty(); }
       else if (key) render();
@@ -653,6 +728,35 @@
       if (!id) return;
       if (sectionButton.hasAttribute('data-sec-delete')) deleteSection(id);
       else moveSection(id, sectionButton.hasAttribute('data-sec-up') ? -1 : 1);
+      return;
+    }
+    const chipTag = event.target.closest('[data-chip-tag]');
+    if (chipTag) {
+      const key = chipTag.closest('.video-chip')?.dataset.key, id = chipTag.dataset.chipTag;
+      if (key) {
+        const entry = state.items[key] = { ...(state.items[key] || {}) };
+        const current = Array.isArray(entry.tags) ? entry.tags : [];
+        entry.tags = current.includes(id) ? current.filter(t => t !== id) : [...current, id];
+        chipTag.classList.toggle('is-on', entry.tags.includes(id));
+        markDirty();
+      }
+      return;
+    }
+    const secTagRemove = event.target.closest('[data-sec-tag-remove]');
+    if (secTagRemove) {
+      const sec = sections().find(value => value.id === secTagRemove.dataset.secTagRemoveSec);
+      if (sec) sec.tags = (sec.tags || []).filter(t => t !== secTagRemove.dataset.secTagRemove);
+      render(); markDirty();
+      return;
+    }
+    const tagDelete = event.target.closest('[data-tag-delete]');
+    if (tagDelete) {
+      const id = tagDelete.dataset.tagDelete;
+      if (!confirm('این تگ حذف شود؟ از همه ویدیوها و بخش‌ها برداشته می‌شود.')) return;
+      state.tags = (state.tags || []).filter(t => t.id !== id);
+      for (const key of Object.keys(state.items || {})) { const it = state.items[key]; if (it && Array.isArray(it.tags)) it.tags = it.tags.filter(t => t !== id); }
+      sections().forEach(sec => { if (Array.isArray(sec.tags)) sec.tags = sec.tags.filter(t => t !== id); });
+      render(); markDirty();
       return;
     }
     const hideButton = event.target.closest('[data-hide]');

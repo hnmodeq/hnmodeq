@@ -227,6 +227,36 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('.profile-name').textContent(), 'نام پریویو'); // edited inline in the admin preview
   assert.ok((await page.locator('.profile-full').textContent()).includes('رزومهٔ کامل من'));
   assert.ok((await page.locator('.profile-sidebar').innerText()).includes('متای تست دوره')); // course meta edit persisted
+  // typed numbers are forced to Persian digits (education period edited with Latin digits)
+  const eduPeriod = admin.locator('[data-edit-list="education"][data-field="period"]').first();
+  await eduPeriod.click();
+  await eduPeriod.fill('1399 تا 1401');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.education?.[0]?.period === '۱۳۹۹ تا ۱۴۰۱'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.ok((await page.locator('#profile-sidebar').innerText()).includes('۱۳۹۹ تا ۱۴۰۱')); // Persian digits on the homepage
+  // CV section reorder: move «درباره» below skills, persists, homepage follows; then move it back
+  const firstSkillNow = (await admin.locator('#cv-preview .skill-name').first().textContent()).trim();
+  const aboutSnippet = (await admin.locator('#cv-preview .profile-about').first().textContent()).trim().slice(0, 20);
+  await admin.locator('[data-move-sec="about"][data-dir="1"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const o = v.data?.settings?.profile?.sectionOrder; return o && o[0] === 'skills' && o[1] === 'about'; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  const reorderedText = await page.locator('#profile-sidebar').innerText();
+  assert.ok(reorderedText.indexOf(firstSkillNow) >= 0 && reorderedText.indexOf(firstSkillNow) < reorderedText.indexOf(aboutSnippet)); // skills block now precedes about
+  await admin.locator('[data-move-sec="about"][data-dir="-1"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const o = v.data?.settings?.profile?.sectionOrder; return o && o[0] === 'about'; }, null, { timeout: 15000 });
+  // skill reorder: move first skill down, persists to homepage; then back up
+  const firstSkillName = await admin.locator('#cv-preview .skill-name').first().textContent();
+  await admin.locator('[data-move-skill="0"][data-dir="1"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async before => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.skills?.[0]?.name && v.data.settings.profile.skills[0].name !== before; }, firstSkillName, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.notEqual(await page.locator('#profile-sidebar .skill-name').first().textContent(), firstSkillName); // homepage skill order changed
+  await admin.locator('[data-move-skill="1"][data-dir="-1"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async ({ name }) => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.skills?.[0]?.name === name; }, { name: firstSkillName }, { timeout: 15000 });
   // CV background color: picker applies live in the preview, persists, and recolors the homepage sidebar
   await admin.evaluate(() => { const el = document.querySelector('#profile-cvbg'); el.value = '#112233'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.equal(await admin.locator('#cv-preview').evaluate(el => el.style.background), 'rgb(17, 34, 51)');
@@ -253,6 +283,85 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('.profile-contacts a').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)'); // contact links follow the chosen accent (#2563eb)
   if (await page.locator('.profile-contact-text').count()) assert.equal(await page.locator('.profile-contact-text').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)');
   await page.setViewportSize({ width: 390, height: 844 }); // back to the mobile viewport the flows below expect
+  // tags: create two, tag a video, attach one to a whole section; homepage AND-filtering; dialog copy/prev-next
+  await admin.fill('#tag-new-title', 'بازیگری');
+  await admin.evaluate(() => { const el = document.querySelector('#tag-new-color'); el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await admin.locator('#tag-add').click();
+  await admin.fill('#tag-new-title', 'ادیت');
+  await admin.evaluate(() => { const el = document.querySelector('#tag-new-color'); el.value = '#0066ff'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await admin.locator('#tag-add').click();
+  assert.equal(await admin.locator('.tag-row').count(), 2);
+  const firstChip = admin.locator('.section-block .video-chip').first();
+  await firstChip.locator('[data-chip-tag]').first().click();
+  assert.equal(await firstChip.locator('[data-chip-tag].is-on').count(), 1); // بازیگری active on the video
+  const secSelect = admin.locator('.section-block .sec-tag-select').first();
+  const editTagId = await secSelect.locator('option', { hasText: 'ادیت' }).getAttribute('value');
+  await secSelect.selectOption(editTagId); // attach ادیت to the whole section
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); const d = v.data; const acting = d.tags?.find(t => t.title === 'بازیگری'); const editing = d.tags?.find(t => t.title === 'ادیت'); return d.tags?.length === 2 && editing && d.sections?.[0]?.tags?.includes(editing.id) && Object.values(d.items || {}).some(it => Array.isArray(it.tags) && acting && it.tags.includes(acting.id)); }, null, { timeout: 15000 });
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('#tag-filters .tag-filter').count(), 3); // همه + دو تگ
+  const allCards = await page.locator('.gallery-card').count();
+  assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
+  await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
+  await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length < n, allCards, { timeout: 10000 });
+  const actingCards = await page.locator('.gallery-card').count();
+  assert.ok(actingCards >= 1 && actingCards < allCards);
+  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // AND: بازیگری + ادیت
+  await page.waitForTimeout(600);
+  const bothCards = await page.locator('.gallery-card').count();
+  assert.ok(bothCards >= 1 && bothCards <= actingCards); // only videos having BOTH tags
+  await page.locator('#tag-filters .tag-filter-all').click();
+  await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
+  // dialog: tags visible, copy link toast, next button switches video
+  await page.locator('.gallery-card').first().click();
+  await page.waitForSelector('#video-dialog[open]');
+  assert.ok((await page.locator('#dialog-tags').innerText()).includes('بازیگری')); // video tags shown in player
+  const labelBefore = await page.locator('#video-dialog').getAttribute('aria-label');
+  await page.locator('#dialog-copy').click();
+  await page.waitForFunction(() => document.querySelector('#gallery-toast')?.classList.contains('is-visible') && document.querySelector('#gallery-toast')?.textContent.includes('کپی شد'), null, { timeout: 10000 });
+  await page.locator('#dialog-next').click();
+  await page.waitForFunction(before => document.querySelector('#video-dialog')?.getAttribute('aria-label') !== before, labelBefore, { timeout: 10000 });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  // cleanup tags then restore mobile viewport
+  await admin.locator('[data-tag-delete]').first().click();
+  await admin.waitForTimeout(300);
+  await admin.locator('[data-tag-delete]').first().click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !(v.data?.tags || []).length; }, null, { timeout: 15000 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  await page.setViewportSize({ width: 390, height: 844 });
+  // certificates: upload (stubbed Blob in dev), save, homepage thumbnail + lightbox; then remove
+  await admin.evaluate(() => { window.GalleryBlobUpload = async () => ({ url: '/assets/favicon.png' }); });
+  await admin.locator('#cv-cert-file').setInputFiles({ name: 'cert.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
+  await admin.waitForSelector('#cv-preview .cert-thumb-admin');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.profile?.certificates?.length === 1; }, null, { timeout: 15000 });
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
+  assert.equal(await page.locator('#profile-sidebar .cert-thumb').count(), 1);
+  await page.locator('#profile-sidebar .cert-thumb').click();
+  await page.waitForSelector('#cert-lightbox[open]');
+  assert.ok(((await page.locator('#cert-lightbox img').getAttribute('src')) || '').includes('favicon.png')); // enlarged view
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await admin.locator('[data-remove-cert="0"]').click();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !(v.data?.settings?.profile?.certificates || []).length; }, null, { timeout: 15000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // dedicated video page /v/<stem>: player, tags row, prev/next, random others, back-to-gallery button
+  const vp = await context.newPage();
+  await vp.goto('http://127.0.0.1:3000/v/demo-1', { waitUntil: 'networkidle' });
+  await vp.waitForFunction(() => (document.querySelector('#video-player')?.getAttribute('src') || '').includes('demo'), null, { timeout: 15000 });
+  assert.ok((await vp.locator('#video-title').textContent()).trim().length > 0);
+  assert.ok((await vp.locator('#video-random .video-random-card').count()) >= 1); // random other videos
+  assert.equal(await vp.locator('a[href="/"]').textContent().then(t => t.includes('نمونه کارهای بیشتر')), true);
+  assert.ok(await vp.locator('#video-next').isVisible());
+  await vp.locator('#video-next').click();
+  await vp.waitForFunction(() => location.pathname !== '/v/demo-1' && (document.querySelector('#video-player')?.getAttribute('src') || '').length > 0, null, { timeout: 15000 });
+  await vp.close();
   // bare-domain resume links get https:// instead of resolving under our own domain
   await admin.locator('#cv-fullurl').fill('jobvision.ir/cv/47050951-140900');
   await admin.locator('#save-btn').click();
@@ -296,9 +405,9 @@ const C = require('../gallery-core.js');
   const extraValue = admin.locator('#cv-preview [data-edit-extra="0"][data-field="value"]');
   await extraValue.click(); await admin.keyboard.press('Control+a'); await admin.keyboard.type('09120000000');
   await admin.locator('#save-btn').click();
-  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return (v.data?.settings?.profile?.extraContacts || []).some(c => c.value === '09120000000'); }, null, { timeout: 15000 });
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return (v.data?.settings?.profile?.extraContacts || []).some(c => c.value === '۰۹۱۲۰۰۰۰۰۰۰'); }, null, { timeout: 15000 });
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('.gallery-card');
-  assert.ok((await page.locator('.profile-sidebar').innerText()).includes('09120000000')); // custom contact shows on the homepage
+  assert.ok((await page.locator('.profile-sidebar').innerText()).includes('۰۹۱۲۰۰۰۰۰۰۰')); // custom contact shows on the homepage (Persian digits)
   await admin.locator('#cv-preview [data-remove-extra="0"]').click();
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return !(v.data?.settings?.profile?.extraContacts || []).length; }, null, { timeout: 15000 });
