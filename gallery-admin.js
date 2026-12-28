@@ -142,6 +142,15 @@
       if (color && document.activeElement !== color && HEX_COLOR.test(value)) color.value = expandHex(value);
       if (text && document.activeElement !== text) text.value = value;
     }
+    const gradPair = [['btnGradientFrom', 'btn-grad-from'], ['btnGradientTo', 'btn-grad-to']];
+    for (const [key, id] of gradPair) {
+      const color = document.getElementById(id), text = document.getElementById(id + '-text');
+      const stored = String((state.settings || {})[key] || '');
+      const fallback = key === 'btnGradientFrom' ? theme.accent : theme.accent2;
+      const shown = HEX_COLOR.test(stored) ? stored : fallback;
+      if (color && document.activeElement !== color && HEX_COLOR.test(shown)) color.value = expandHex(shown);
+      if (text && document.activeElement !== text) text.value = stored;
+    }
     applyAdminTheme();
   }
   function renderProfileSettings() { renderCvPreview(); }
@@ -243,6 +252,10 @@
     $('#set-loop').checked = !!settings.loop;
     $('#set-muted').checked = !!settings.muted;
     $('#set-cvscrollsync').checked = settings.cvScrollSync === true;
+    $('#set-showsections').checked = settings.showSections !== false;
+    $('#set-shuffleflat').checked = settings.shuffleWhenFlat === true;
+    $('#set-shuffleflat').disabled = settings.showSections !== false;
+    $('#set-tagpillbg').checked = settings.tagPillBackground === true;
     document.documentElement.style.setProperty('--admin-cols', String(settings.columns || 5));
     const titleInput = $('#set-title');
     if (titleInput && document.activeElement !== titleInput) titleInput.value = settings.siteTitle || '';
@@ -469,6 +482,20 @@
     renderCvPreview(true);
     markDirty();
   });
+  const bindGradInput = (id, key) => {
+    const color = document.getElementById(id), text = document.getElementById(id + '-text');
+    color?.addEventListener('input', () => { state.settings[key] = color.value; if (text) text.value = color.value; markDirty(); });
+    text?.addEventListener('change', () => { const v = text.value.trim().toLowerCase(); if (HEX_COLOR.test(v)) { state.settings[key] = v; if (color) color.value = expandHex(v); } else { state.settings[key] = ''; renderThemeSettings(); } markDirty(); });
+  };
+  bindGradInput('btn-grad-from', 'btnGradientFrom');
+  bindGradInput('btn-grad-to', 'btnGradientTo');
+  $('#btn-grad-reset')?.addEventListener('click', () => {
+    state.settings.btnGradientFrom = '';
+    state.settings.btnGradientTo = '';
+    renderThemeSettings();
+    markDirty();
+    toast('گرادینت دکمه‌ها دوباره از رنگ‌های اصلی پیروی می‌کند؛ برای اعمال «ذخیره و اعمال» را بزنید.');
+  });
   $('#profile-cvpad')?.addEventListener('input', event => {
     const v = Number(event.target.value);
     state.settings.cvPadding = v;
@@ -648,6 +675,8 @@
     if (valid(theme.accent)) root.setProperty('--purple', theme.accent);
     if (valid(theme.accent2)) root.setProperty('--pink', theme.accent2);
     if (valid(theme.accent) && valid(theme.accent2)) root.setProperty('--gradient', `linear-gradient(105deg, ${theme.accent} 0%, ${theme.accent2} 57%, ${theme.accent2} 100%)`);
+    const gradFrom = (state.settings || {}).btnGradientFrom, gradTo = (state.settings || {}).btnGradientTo;
+    if (valid(gradFrom) && valid(gradTo)) root.setProperty('--gradient', `linear-gradient(105deg, ${gradFrom} 0%, ${gradTo} 57%, ${gradTo} 100%)`);
     try { localStorage.setItem('hnmodeq-theme', JSON.stringify({ accent: theme.accent, accent2: theme.accent2, background: theme.background, surface: theme.surface, text: theme.text })); } catch { /* private mode */ }
   }
   function setTheme(key, value) {
@@ -665,6 +694,9 @@
   $('#profile-cvsize')?.addEventListener('change', event => { state.settings.cvTextSize = event.target.value; renderCvPreview(true); markDirty(); });
   $('#set-title')?.addEventListener('input', event => { state.settings.siteTitle = event.target.value.trim().slice(0, 120); markDirty(); });
   $('#set-cvscrollsync')?.addEventListener('change', event => { state.settings.cvScrollSync = event.target.checked; markDirty(); });
+  $('#set-showsections')?.addEventListener('change', event => { state.settings.showSections = event.target.checked; const sh = $('#set-shuffleflat'); if (sh) sh.disabled = event.target.checked; markDirty(); });
+  $('#set-shuffleflat')?.addEventListener('change', event => { state.settings.shuffleWhenFlat = event.target.checked; markDirty(); });
+  $('#set-tagpillbg')?.addEventListener('change', event => { state.settings.tagPillBackground = event.target.checked; markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
     if (!file) return;

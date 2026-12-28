@@ -15,9 +15,9 @@
     el.textContent = message; el.classList.add('is-visible');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2200);
   }
-  function tagPills(item) {
+  function tagPills(item, wrapClass = 'card-tags') {
     const tags = C.effectiveTags(state, item);
-    return tags.length ? `<span class="card-tags">${tags.map(tag => `<span class="card-tag" style="--tag:${C.esc(tag.color)}"><i></i>${C.esc(tag.title)}</span>`).join('')}</span>` : '';
+    return tags.length ? `<span class="${wrapClass}">${tags.map(tag => `<span class="card-tag" style="--tag:${C.esc(tag.color)}"><i></i>${C.esc(tag.title)}</span>`).join('')}</span>` : '';
   }
   function applyTheme() {
     const theme = (state.settings && state.settings.theme) || {};
@@ -29,6 +29,9 @@
     if (valid(theme.accent)) root.setProperty('--purple', theme.accent);
     if (valid(theme.accent2)) root.setProperty('--pink', theme.accent2);
     if (valid(theme.accent) && valid(theme.accent2)) root.setProperty('--gradient', `linear-gradient(105deg, ${theme.accent} 0%, ${theme.accent2} 57%, ${theme.accent2} 100%)`);
+    const settingsNow = state.settings || {};
+    if (valid(settingsNow.btnGradientFrom) && valid(settingsNow.btnGradientTo)) root.setProperty('--gradient', `linear-gradient(105deg, ${settingsNow.btnGradientFrom} 0%, ${settingsNow.btnGradientTo} 57%, ${settingsNow.btnGradientTo} 100%)`);
+    document.body.classList.toggle('tags-bg', settingsNow.tagPillBackground === true);
     try { localStorage.setItem('hnmodeq-theme', JSON.stringify({ accent: theme.accent, accent2: theme.accent2, background: theme.background, surface: theme.surface, text: theme.text })); } catch { /* private mode */ }
   }
   function profileHref(kind, value) {
@@ -153,17 +156,16 @@
     const seg = segmentKey();
     const segLower = seg.toLowerCase();
     const target = flat.find(item => item.key === seg || slugOf(item.key) === seg || slugOf(item.key).toLowerCase() === segLower) || items.find(item => item.key === seg || slugOf(item.key) === seg || slugOf(item.key).toLowerCase() === segLower);
-    const titleEl = $('#video-title'), player = $('#video-player');
-    if (!target) { titleEl.textContent = 'این ویدیو پیدا نشد.'; document.title = 'ویدیو پیدا نشد | حسین مدق'; return; }
+    const player = $('#video-player');
+    if (!target) { document.title = 'ویدیو پیدا نشد | حسین مدق'; const nf = $('#video-notfound'); if (nf) nf.hidden = false; return; }
     document.title = `${target.title} | حسین مدق`;
-    titleEl.textContent = target.title;
     player.loop = !!state.settings.loop;
     player.muted = !!state.settings.muted;
     player.poster = C.posterFor(target);
     player.src = target.src;
     const attempt = player.play();
     if (attempt) attempt.catch(() => { player.muted = true; const retry = player.play(); if (retry) retry.catch(() => {}); });
-    $('#video-tags').innerHTML = tagPills(target);
+    $('#video-tags').innerHTML = tagPills(target, 'video-tag-pills');
     const at = flat.findIndex(item => item.key === target.key);
     const go = dir => {
       if (at < 0 || !flat.length) return;
@@ -172,14 +174,11 @@
     };
     $('#video-next')?.addEventListener('click', () => go(1));
     $('#video-prev')?.addEventListener('click', () => go(-1));
-    $('#video-copy')?.addEventListener('click', async () => {
-      const link = `${location.origin}/v/${encodeURIComponent(slugOf(target.key))}`;
-      try { await navigator.clipboard.writeText(link); }
-      catch { const ta = document.createElement('textarea'); ta.value = link; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch { /* ignore */ } ta.remove(); }
-      showToast('لینک ویدیو کپی شد');
-    });
-    const others = flat.filter(item => item.key !== target.key);
-    for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+    const targetTagIds = new Set(C.effectiveTags(state, target).map(tag => tag.id));
+    const others = flat.filter(item => item.key !== target.key)
+      .map(item => ({ item, score: C.effectiveTags(state, item).reduce((n, tag) => n + (targetTagIds.has(tag.id) ? 1 : 0), 0), rnd: Math.random() }))
+      .sort((a, b) => b.score - a.score || b.rnd - a.rnd)
+      .map(entry => entry.item);
     const grid = $('#video-random');
     others.slice(0, 6).forEach(item => {
       const a = document.createElement('a');

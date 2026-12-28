@@ -91,7 +91,7 @@
   // Owner-editable site colors (admin «رنگ‌بندی سایت» panel).
   const DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' };
   const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-  const DEFAULT_SETTINGS = { siteTitle: 'گالری ویدیوها | حسین مدق', columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', cvScrollSync: false, cvBackground: '', cvPadding: 20, cvRadius: 16, profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
+  const DEFAULT_SETTINGS = { siteTitle: 'گالری ویدیوها | حسین مدق', columns: 5, autoplay: true, loop: false, muted: false, brandFa: 'حسین مدق', brandEn: 'HNMODEQ STUDIO', brandImage: '', sectionsSeeded: false, layoutVersion: 0, profileVersion: 0, cvTextSize: 'md', cvScrollSync: false, cvBackground: '', cvPadding: 20, cvRadius: 16, btnGradientFrom: '', btnGradientTo: '', tagPillBackground: false, showSections: true, shuffleWhenFlat: false, profile: { ...DEFAULT_PROFILE }, theme: { ...DEFAULT_THEME } };
   const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
   const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
   const PORTRAIT_RATIO = 9 / 16;
@@ -198,7 +198,7 @@
       items: cleanItems,
       sections: cleanSections,
       tags: tagList,
-      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle, cvScrollSync: rawSettings.cvScrollSync === true, cvBackground: HEX_COLOR.test(String(rawSettings.cvBackground || '')) ? String(rawSettings.cvBackground).toLowerCase() : '', cvPadding: pxNum(rawSettings.cvPadding, 20, 60), cvRadius: pxNum(rawSettings.cvRadius, 16, 48) }
+      settings: { ...DEFAULT_SETTINGS, ...rawSettings, profile: mergedProfile, theme, cvTextSize: ['sm', 'md', 'lg'].includes(rawSettings.cvTextSize) ? rawSettings.cvTextSize : 'md', siteTitle: safe(rawSettings.siteTitle).slice(0, 120) || DEFAULT_SETTINGS.siteTitle, cvScrollSync: rawSettings.cvScrollSync === true, cvBackground: HEX_COLOR.test(String(rawSettings.cvBackground || '')) ? String(rawSettings.cvBackground).toLowerCase() : '', cvPadding: pxNum(rawSettings.cvPadding, 20, 60), cvRadius: pxNum(rawSettings.cvRadius, 16, 48), btnGradientFrom: HEX_COLOR.test(String(rawSettings.btnGradientFrom || '')) ? String(rawSettings.btnGradientFrom).toLowerCase() : '', btnGradientTo: HEX_COLOR.test(String(rawSettings.btnGradientTo || '')) ? String(rawSettings.btnGradientTo).toLowerCase() : '', tagPillBackground: rawSettings.tagPillBackground === true, showSections: rawSettings.showSections !== false, shuffleWhenFlat: rawSettings.shuffleWhenFlat === true }
     };
   }
 
