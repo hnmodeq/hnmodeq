@@ -305,7 +305,7 @@ const C = require('../gallery-core.js');
   const allCards = await page.locator('.gallery-card').count();
   assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
   assert.equal(await page.locator('.gallery-card .card-tag').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // tag pills are background-less by default
-  assert.match(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el, '::after').backgroundImage), /linear-gradient/); // black gradient under cards keeps tags readable
+  assert.match(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el, '::before').backgroundImage), /linear-gradient/); // black gradient under cards keeps tags readable
   assert.ok((await page.locator('.profile-sec h3').allInnerTexts()).some(t => t.trim() === 'نرم‌افزارها')); // skills block is headed نرم‌افزارها like the other CV sections
   await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length < n, allCards, { timeout: 10000 });

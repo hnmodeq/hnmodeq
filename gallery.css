@@ -135,7 +135,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;
 
 /* tag pills: background-less by default (admin toggle brings it back); black gradient under cards for readability */
 body.tags-bg .card-tag{background:color-mix(in srgb,var(--tag) 45%,rgba(0,0,0,.72));color:#fff;text-shadow:none;padding:2px 8px}
-.gallery-card::after,.video-random-card::after{content:'';position:absolute;inset-inline:0;bottom:0;height:52%;background:linear-gradient(transparent,rgba(0,0,0,.78));pointer-events:none;z-index:3}
+.gallery-card::before,.video-random-card::before{content:'';position:absolute;inset-inline:0;bottom:0;height:50%;background:linear-gradient(to top,rgba(0,0,0,.6),transparent);pointer-events:none;z-index:3}
 .video-tag-pills{display:flex;flex-wrap:wrap;gap:4px}
 .dialog-copy-btn{background:transparent;border:1px solid transparent;color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
 .dialog-copy-btn:hover{border-color:#ffffff40}
