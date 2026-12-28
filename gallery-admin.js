@@ -93,8 +93,8 @@
       ? secs.map(section => `<option value="${esc(section.id)}"${item.sectionId === section.id ? ' selected' : ''}>${esc(section.nameFa || 'بخش بدون نام')}</option>`).join('')
       : '<option value="">بدون بخش</option>';
     const tagList = Array.isArray(state.tags) ? state.tags : [];
-    const itemTags = Array.isArray(item.tags) ? item.tags : [];
-    const tagsRow = tagList.length ? `<span class="chip-tags">${tagList.map(tag => `<button type="button" class="chip-tag${itemTags.includes(tag.id) ? ' is-on' : ''}" data-chip-tag="${esc(tag.id)}" style="--tag:${esc(tag.color)}" title="${esc(tag.title)}"><i></i>${esc(tag.title)}</button>`).join('')}</span>` : '';
+    const effTagIds = new Set(C.effectiveTags(state, item).map(tag => tag.id));
+    const tagsRow = tagList.length ? `<span class="chip-tags">${tagList.map(tag => `<button type="button" class="chip-tag${effTagIds.has(tag.id) ? ' is-on' : ''}" data-chip-tag="${esc(tag.id)}" style="--tag:${esc(tag.color)}" title="${esc(tag.title)}"><i></i>${esc(tag.title)}</button>`).join('')}</span>` : '';
     el.innerHTML = `${item.hidden ? '<span class="chip-hidden-badge">مخفی</span>' : ''}<span class="chip-thumb">${poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '▶'}</span><input class="chip-title" value="${esc(item.title)}" aria-label="عنوان ویدیو" maxlength="160"><select class="move-select" aria-label="انتقال به بخش">${options}</select><span class="chip-actions">${item.blob && !item.demo ? '<button type="button" class="chip-btn" data-transcode>بهینه‌سازی</button>' : ''}<button type="button" class="chip-btn" data-hide>${item.hidden ? 'نمایش' : 'مخفی'}</button><button type="button" class="chip-btn chip-remove" title="حذف کامل فایل ویدیو">حذف</button></span>${tagsRow}`;
     el.addEventListener('mousedown', event => { if (event.target.matches('input, select, button, textarea')) el.draggable = false; });
     el.addEventListener('mouseup', () => { el.draggable = true; });
@@ -205,7 +205,7 @@
     const certsList = Array.isArray(profile.certificates) ? profile.certificates : [];
     const blocks = {
       about: `<div class="cv-block${hiddenSecs.has('about') ? ' is-sec-hidden' : ''}">${secToggle('about')}${secMoves('about')}<p class="profile-about" ${ed('data-edit="about" data-multiline="true" data-ph="درباره من…"')}>${C.esc(C.safe(profile.about))}</p></div>`,
-      skills: `<div class="cv-block${hiddenSecs.has('skills') ? ' is-sec-hidden' : ''}">${secToggle('skills')}${secMoves('skills')}<div class="profile-skills">${skillsHtml}</div></div>`,
+      skills: sec('skills', 'نرم‌افزارها', `<div class="profile-skills">${skillsHtml}</div>`),
       contacts: `<div class="cv-block${hiddenSecs.has('contacts') ? ' is-sec-hidden' : ''}">${secToggle('contacts')}${secMoves('contacts')}${contactsHtml}</div>`,
       achievements: sec('achievements', 'دستاوردها', linesHtml('achievements', 'افزودن دستاورد', 'دستاورد جدید')),
       languages: sec('languages', 'زبان‌ها', languagesHtml),
@@ -698,7 +698,10 @@
     const target = event.target;
     if (target.classList.contains('sec-tag-select')) {
       const sec = sections().find(value => value.id === target.dataset.secTagSelect);
-      if (sec && target.value) sec.tags = [...new Set([...(sec.tags || []), target.value])];
+      if (sec && target.value) {
+        sec.tags = [...new Set([...(sec.tags || []), target.value])];
+        for (const key of Object.keys(state.items || {})) { const it = state.items[key]; if (it && it.sectionId === sec.id && Array.isArray(it.excludedTags)) it.excludedTags = it.excludedTags.filter(t => t !== target.value); }
+      }
       render(); markDirty();
     } else if (target.classList.contains('chip-title')) {
       const key = target.closest('.video-chip')?.dataset.key, value = target.value.trim();
@@ -735,9 +738,13 @@
       const key = chipTag.closest('.video-chip')?.dataset.key, id = chipTag.dataset.chipTag;
       if (key) {
         const entry = state.items[key] = { ...(state.items[key] || {}) };
-        const current = Array.isArray(entry.tags) ? entry.tags : [];
-        entry.tags = current.includes(id) ? current.filter(t => t !== id) : [...current, id];
-        chipTag.classList.toggle('is-on', entry.tags.includes(id));
+        const isOn = C.effectiveTags(state, entry).some(tag => tag.id === id);
+        const own = new Set(Array.isArray(entry.tags) ? entry.tags : []);
+        const excluded = new Set(Array.isArray(entry.excludedTags) ? entry.excludedTags : []);
+        if (isOn) { own.delete(id); excluded.add(id); } else { own.add(id); excluded.delete(id); }
+        entry.tags = [...own];
+        entry.excludedTags = [...excluded];
+        chipTag.classList.toggle('is-on', !isOn);
         markDirty();
       }
       return;
@@ -754,7 +761,7 @@
       const id = tagDelete.dataset.tagDelete;
       if (!confirm('این تگ حذف شود؟ از همه ویدیوها و بخش‌ها برداشته می‌شود.')) return;
       state.tags = (state.tags || []).filter(t => t.id !== id);
-      for (const key of Object.keys(state.items || {})) { const it = state.items[key]; if (it && Array.isArray(it.tags)) it.tags = it.tags.filter(t => t !== id); }
+      for (const key of Object.keys(state.items || {})) { const it = state.items[key]; if (!it) continue; if (Array.isArray(it.tags)) it.tags = it.tags.filter(t => t !== id); if (Array.isArray(it.excludedTags)) it.excludedTags = it.excludedTags.filter(t => t !== id); }
       sections().forEach(sec => { if (Array.isArray(sec.tags)) sec.tags = sec.tags.filter(t => t !== id); });
       render(); markDirty();
       return;

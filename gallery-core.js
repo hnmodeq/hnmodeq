@@ -190,7 +190,7 @@
     const cleanTagIds = list => [...new Set((Array.isArray(list) ? list : []).filter(id => tagIds.has(id)))];
     const cleanItems = {};
     for (const [key, item] of Object.entries(state.items && typeof state.items === 'object' && !Array.isArray(state.items) ? state.items : {})) {
-      cleanItems[key] = item && typeof item === 'object' ? { ...item, tags: cleanTagIds(item.tags) } : item;
+      cleanItems[key] = item && typeof item === 'object' ? { ...item, tags: cleanTagIds(item.tags), excludedTags: cleanTagIds(item.excludedTags) } : item;
     }
     const cleanSections = (Array.isArray(state.sections) ? state.sections.filter(section => section && typeof section === 'object' && section.id) : []).map(section => ({ ...section, tags: cleanTagIds(section.tags) }));
     return {
@@ -380,6 +380,7 @@
     const ids = new Set(Array.isArray(item && item.tags) ? item.tags : []);
     const section = ((state && state.sections) || []).find(sec => sec.id === (item && item.sectionId));
     if (section && Array.isArray(section.tags)) section.tags.forEach(id => ids.add(id));
+    (Array.isArray(item && item.excludedTags) ? item.excludedTags : []).forEach(id => ids.delete(id));
     return [...ids].map(id => byId.get(id)).filter(Boolean);
   }
   return { DEFAULT_CATEGORIES, DEFAULT_SETTINGS, ASPECTS, PATTERN, PORTRAIT_RATIO, safe, fa, toFaDigits, toLatinDigits, effectiveTags, esc, normalize, normalizeState, seedInitialSections, DEFAULT_SECTION_NAMES, DEFAULT_PROFILE, DEFAULT_THEME, hashKey, isVideo, isImage, stem, titleFromPath, inferCategories, keyOf, mergeVideos, filterVideos, formatDuration, aspectFor, posterFor, categoryNames, uniqueId, isHttpUrl };
