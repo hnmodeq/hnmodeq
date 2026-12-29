@@ -68,17 +68,34 @@ function isAdminToken(req) {
   return got.length === exp.length && timingSafeEqual(got, exp);
 }
 async function readState() {
+  // Returns the stored state, or null when it genuinely does not exist
+  // yet (first save creates it). A TRANSIENT read failure is different
+  // from "not created": callers must not mistake it for revision 0 and
+  // blindly overwrite the stored state, so it throws STATE_READ_FAILED
+  // and the handlers refuse (503) instead of writing.
+  let readFailed = false;
   try {
     const result = await blobGet('gallery/state.json', { access: 'public', token: token() });
     if (result && result.stream) { const text = await new Response(result.stream).text(); return JSON.parse(text); }
-  } catch { /* not created yet */ }
+  } catch { readFailed = true; /* not created yet, or a transient read error */ }
   const storeId = process.env.HNMODEQ_STORE_ID || '';
-  if (!storeId) return null;
+  if (!storeId) {
+    if (readFailed) throw new Error('STATE_READ_FAILED');
+    return null;
+  }
   try {
     const response = await fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`);
-    if (!response.ok) return null;
+    if (response.status === 404) {
+      if (readFailed) throw new Error('STATE_READ_FAILED');
+      return null;
+    }
+    if (!response.ok) throw new Error('STATE_READ_FAILED');
     return await response.json();
-  } catch { return null; }
+  } catch (error) {
+    if (error.message === 'STATE_READ_FAILED') throw error;
+    if (readFailed) throw new Error('STATE_READ_FAILED');
+    return null;
+  }
 }
 
 async function owner(req) {
@@ -163,7 +180,9 @@ function probeStream(url) {
 
 async function get(req, res) {
   if (req.query?.state) {
-    const current = await readState();
+    let current;
+    try { current = await readState(); }
+    catch { return reply(res, 503, { error: 'خواندن وضعیت ذخیره‌شده ناموفق بود.', code: 'STATE_READ_FAILED' }); }
     if (!current) return reply(res, 404, { error: 'نشست ذخیره‌شده‌ای نیست.', code: 'STATE_NOT_FOUND' });
     return reply(res, 200, current, 'no-store');
   }
@@ -212,7 +231,12 @@ async function post(req, res) {
     await owner(req);
     const data = req.body.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return reply(res, 400, { error: 'داده نامعتبر است.' });
-    const current = await readState();
+    let current;
+    // Refuse to write when the current revision cannot be read: guessing
+    // revision 0 here would let a stale draft silently overwrite the
+    // stored state (the stale-fallback overwrite bug). 503 = try again.
+    try { current = await readState(); }
+    catch { return reply(res, 503, { error: 'خواندن وضعیت فعلی ناموفق بود؛ ذخیره انجام نشد. دوباره تلاش کنید.', code: 'STATE_READ_FAILED' }); }
     const currentRevision = current ? Number(current.revision) || 0 : 0;
     if ((Number(req.body.baseRevision) || 0) !== currentRevision) return reply(res, 409, { error: 'نسخه قدیمی است؛ صفحه را تازه کنید.', code: 'STATE_CONFLICT', revision: currentRevision });
     const next = { revision: currentRevision + 1, data, updatedAt: new Date().toISOString() };
