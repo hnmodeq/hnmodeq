@@ -312,26 +312,18 @@
     if (dialog.open && activeKey === key) { updateUrl(key, replace); return; }
     if (source) opener = source;
     if (!dialog.open) { try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); } }
-    showVideo(item, !!source); updateUrl(key, replace); wakeCloseBtn();
+    showVideo(item, !!source); updateUrl(key, replace);
   }
   function closeVideo() { if (!dialog.open) return; dialog.close(); if (params().video) updateUrl('', true); }
   dialog.addEventListener('close', () => { player.pause(); player.removeAttribute('src'); delete player.dataset.src; player.load(); activeKey = ''; errorRetried = false; if (params().video) updateUrl('', true); if (opener?.isConnected) opener.focus(); opener = null; });
   dialog.addEventListener('cancel', event => { event.preventDefault(); closeVideo(); });
   dialog.addEventListener('click', event => { if (event.target === dialog) closeVideo(); });
   $('#close-video').addEventListener('click', closeVideo);
-  let closeHideTimer = 0;
-  const wakeCloseBtn = () => {
-    const btn = $('#close-video'); if (!btn) return;
-    btn.classList.remove('is-hidden');
-    clearTimeout(closeHideTimer);
-    if (window.matchMedia('(hover: hover)').matches) closeHideTimer = setTimeout(() => btn.classList.add('is-hidden'), 2500);
-  };
-  dialog.addEventListener('pointermove', wakeCloseBtn);
   $('#tag-filters')?.addEventListener('click', event => {
     const all = event.target.closest('[data-tag-all]');
     const btn = event.target.closest('[data-tag]');
     if (all) activeTags.clear();
-    else if (btn) { const id = btn.dataset.tag; activeTags = activeTags.has(id) && activeTags.size === 1 ? new Set() : new Set([id]); } // single-select: one tag at a time; clicking it again clears
+    else if (btn) { const id = btn.dataset.tag; if (activeTags.has(id)) activeTags.delete(id); else activeTags.add(id); }
     else return;
     renderTagFilters(); render();
   });

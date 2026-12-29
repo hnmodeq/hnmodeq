@@ -57,8 +57,8 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.controls && video.playsInline), true);
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.hasAttribute('disablepictureinpicture')), true); // no PiP pop-out icon in the player
   assert.equal(await page.locator('#video-dialog').evaluate(el => getComputedStyle(el).borderTopWidth), '0px'); // no accent frame around the player
-  assertPortrait(await portrait(page.locator('#video-dialog'))); // dialog keeps its 9:16 frame
-  assertPortrait(await portrait(page.locator('#gallery-video'))); // video fills the frame; controls overlay it
+  assertPortrait(await portrait(page.locator('#video-dialog')));
+  assertPortrait(await portrait(page.locator('#gallery-video')));
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   const beforePlayer = await page.locator('#gallery-video').evaluate(video => video.currentTime); await page.waitForTimeout(350); assert.ok(await page.locator('#gallery-video').evaluate(video => video.currentTime) > beforePlayer);
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-player.png') });
@@ -283,7 +283,7 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('.profile-contacts a').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)'); // contact links follow the chosen accent (#2563eb)
   if (await page.locator('.profile-contact-text').count()) assert.equal(await page.locator('.profile-contact-text').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)');
   await page.setViewportSize({ width: 390, height: 844 }); // back to the mobile viewport the flows below expect
-  // tags: create two, tag a video, attach one to a whole section; homepage single-select filtering; dialog copy/prev-next
+  // tags: create two, tag a video, attach one to a whole section; homepage AND-filtering; dialog copy/prev-next
   await admin.fill('#tag-new-title', 'بازیگری');
   await admin.evaluate(() => { const el = document.querySelector('#tag-new-color'); el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await admin.locator('#tag-add').click();
@@ -306,21 +306,16 @@ const C = require('../gallery-core.js');
   assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
   assert.equal(await page.locator('.gallery-card .card-tag').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // tag pills are background-less by default
   assert.equal(await page.locator('#tag-filters .tag-filter').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // filter chips are background-less too
-  assert.equal(await page.locator('#tag-filters .tag-filter').first().evaluate(el => getComputedStyle(el).borderTopWidth), '0px'); // and borderless
   assert.match(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el, '::before').backgroundImage), /linear-gradient/); // black gradient under cards keeps tags readable
   assert.ok((await page.locator('.profile-sec h3').allInnerTexts()).some(t => t.trim() === 'نرم‌افزارها')); // skills block is headed نرم‌افزارها like the other CV sections
   await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length < n, allCards, { timeout: 10000 });
   const actingCards = await page.locator('.gallery-card').count();
   assert.ok(actingCards >= 1 && actingCards < allCards);
-  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // single-select: switching tag replaces the previous one
+  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // AND: بازیگری + ادیت
   await page.waitForTimeout(600);
-  assert.equal(await page.locator('#tag-filters .tag-filter.is-on', { hasText: 'بازیگری' }).count(), 0); // بازیگری deselected
-  assert.equal(await page.locator('#tag-filters .tag-filter.is-on', { hasText: 'ادیت' }).count(), 1);
-  const editOnlyCards = await page.locator('.gallery-card').count();
-  assert.ok(editOnlyCards >= 1 && editOnlyCards !== actingCards); // filtered by ادیت alone now
-  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // clicking the active chip again clears the filter
-  await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
+  const bothCards = await page.locator('.gallery-card').count();
+  assert.ok(bothCards >= 1 && bothCards <= actingCards); // only videos having BOTH tags
   await page.locator('#tag-filters .tag-filter-all').click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
   // per-video exclusion: a section tag can be turned off for a single video
@@ -342,13 +337,7 @@ const C = require('../gallery-core.js');
   await page.locator('.gallery-card').first().click();
   await page.waitForSelector('#video-dialog[open]');
   assert.equal(await page.evaluate(() => document.getElementById('dialog-prev').parentElement === document.getElementById('dialog-next').parentElement && document.getElementById('dialog-copy').parentElement !== document.getElementById('dialog-prev').parentElement), true); // share button sits outside the prev/next group
-  assert.equal(await page.evaluate(() => { const c = document.getElementById('dialog-copy').getBoundingClientRect(); const n = document.getElementById('dialog-next').getBoundingClientRect(); return Math.abs(c.top - n.top) < 40 && c.left > n.right; }), true); // share and prev/next share one row: share right, prev/next left
-  assert.ok(await page.evaluate(() => { const b = document.querySelector('.dialog-bar').getBoundingClientRect(); const s = document.querySelector('.video-stage').getBoundingClientRect(); return b.top > s.top && b.bottom <= s.bottom + 2; })); // controls overlay the video again
-  assert.match(await page.locator('.video-stage').evaluate(el => getComputedStyle(el, '::after').backgroundImage), /linear-gradient/); // gradient anchored at the player's very bottom
-  await page.mouse.move(720, 500);
-  await page.waitForFunction(() => document.querySelector('#close-video')?.classList.contains('is-hidden'), null, { timeout: 6000 }); // close button fades away while the mouse is idle
-  await page.mouse.move(760, 540);
-  await page.waitForFunction(() => !document.querySelector('#close-video')?.classList.contains('is-hidden'), null, { timeout: 6000 }); // and returns on mouse move
+  assert.equal(await page.evaluate(() => { const c = document.getElementById('dialog-copy').getBoundingClientRect(); const n = document.getElementById('dialog-next').getBoundingClientRect(); return c.top > n.bottom - 4; }), true); // share button is on its own row under prev/next
   assert.equal((await page.locator('#dialog-prev').innerText()).trim(), 'ویدیوی قبلی');
   assert.equal((await page.locator('#dialog-copy').innerText()).trim(), 'اشتراک گذاری');
   assert.ok((await page.locator('#dialog-tags').innerText()).includes('بازیگری')); // video tags shown in player
@@ -360,13 +349,6 @@ const C = require('../gallery-core.js');
   await page.waitForFunction(before => document.querySelector('#video-dialog')?.getAttribute('aria-label') !== before, labelBefore, { timeout: 10000 });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
-  await page.setViewportSize({ width: 390, height: 844 }); // mobile: gradient starts at the very bottom of the player
-  await page.locator('.gallery-card').first().click();
-  await page.waitForSelector('#video-dialog[open]');
-  assert.match(await page.locator('.video-stage').evaluate(el => getComputedStyle(el, '::after').backgroundImage), /linear-gradient/);
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  await page.setViewportSize({ width: 1440, height: 1050 });
   // cleanup tags then restore mobile viewport
   await admin.locator('[data-tag-delete]').first().click();
   await admin.waitForTimeout(300);

@@ -162,19 +162,3 @@ body.tags-bg .tag-filter-all.is-on{background:var(--gradient);color:#14141c}
 /* share button: own sub-row under prev/next, hug inline-end without stretching */
 .dialog-share-row{flex-basis:100%;display:flex}
 .dialog-copy-btn{flex-basis:auto}
-
-/* filter chips: no border at all; active state reads through the tag color */
-.tag-filter{border:0}
-.tag-filter:hover{border-color:transparent}
-.tag-filter.is-on{border-color:transparent;color:var(--tag,var(--purple))}
-body.tags-bg .tag-filter.is-on{color:var(--text)}
-
-/* player: tags + share on the right, prev/next on the left, all in one row, overlaid on the video.
-   The gradient sits on the stage itself, anchored to the player's very bottom, at every width. */
-.dialog-copy-btn{flex-basis:auto}
-.video-stage::after{content:'';position:absolute;inset-inline:0;bottom:0;height:42%;background:linear-gradient(to top,rgba(0,0,0,.62),transparent);pointer-events:none;z-index:4}
-.dialog-bar{background:transparent}
-
-/* close button fades out while the mouse is idle, returns on move (JS toggles .is-hidden) */
-.dialog-close{transition:opacity .35s ease}
-.dialog-close.is-hidden{opacity:0;pointer-events:none}
