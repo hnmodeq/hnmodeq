@@ -169,19 +169,11 @@ body.tags-bg .tag-filter-all.is-on{background:var(--gradient);color:#14141c}
 .tag-filter.is-on{border-color:transparent;color:var(--tag,var(--purple))}
 body.tags-bg .tag-filter.is-on{color:var(--text)}
 
-/* player: tags + share on the right, prev/next on the left, all in one row.
-   Desktop: the whole bar (and the close button) move OUT of the video frame.
-   Mobile: controls stay overlaid, but the gradient now starts at the very bottom of the player. */
+/* player: tags + share on the right, prev/next on the left, all in one row, overlaid on the video.
+   The gradient sits on the stage itself, anchored to the player's very bottom, at every width. */
 .dialog-copy-btn{flex-basis:auto}
-@media (max-width:900px){
-  .video-stage::after{content:'';position:absolute;inset-inline:0;bottom:0;height:42%;background:linear-gradient(to top,rgba(0,0,0,.62),transparent);pointer-events:none;z-index:4}
-  .dialog-bar{background:transparent}
-}
-@media (min-width:901px){
-  .video-dialog-inner{display:grid;grid-template-rows:minmax(0,1fr) auto}
-  .video-stage{min-height:0}
-  .dialog-bar{position:static;background:none;padding:10px 14px 14px}
-}
+.video-stage::after{content:'';position:absolute;inset-inline:0;bottom:0;height:42%;background:linear-gradient(to top,rgba(0,0,0,.62),transparent);pointer-events:none;z-index:4}
+.dialog-bar{background:transparent}
 
 /* close button fades out while the mouse is idle, returns on move (JS toggles .is-hidden) */
 .dialog-close{transition:opacity .35s ease}
