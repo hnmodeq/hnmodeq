@@ -538,6 +538,32 @@ const C = require('../gallery-core.js');
   await admin.locator('#set-cvscrollsync').uncheck();
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.cvScrollSync !== true; }, null, { timeout: 15000 });
+  // In-place prev/next on /v/ pages + maintenance mode («در دست تغییرات»)
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.goto(base + '/v/demo-1', { waitUntil: 'networkidle' });
+  await page.waitForSelector('#video-player');
+  await page.evaluate(() => { window.__noReloadMark = 'alive'; });
+  const srcBefore = await page.evaluate(() => document.querySelector('#video-player').getAttribute('src') || '');
+  await page.locator('#video-next').click();
+  await page.waitForFunction(prev => { const v = document.querySelector('#video-player'); const s = v.getAttribute('src') || ''; return s && s !== prev; }, srcBefore, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__noReloadMark), 'alive'); // no page reload: resume layout untouched
+  assert.notEqual(new URL(page.url()).pathname, '/v/demo-1');
+  await admin.goto(base + '/admin', { waitUntil: 'networkidle' });
+  await admin.locator('#set-maintenance').check();
+  await admin.locator('#set-maintenancetext').fill('سایت در دست تعمیر است، به‌زودی برمی‌گردیم');
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.maintenanceMode === true; }, null, { timeout: 15000 });
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('#gallery-maintenance').isVisible(), true);
+  assert.equal(await page.locator('.gallery-card').count(), 0);
+  assert.ok(await page.locator('#profile-sidebar').isVisible());
+  await page.goto(base + '/v/demo-1', { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('#video-maintenance').isVisible(), true);
+  assert.equal(await page.locator('#video-player').isVisible(), false);
+  await admin.goto(base + '/admin', { waitUntil: 'networkidle' });
+  await admin.locator('#set-maintenance').uncheck();
+  await admin.locator('#save-btn').click();
+  await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.maintenanceMode !== true; }, null, { timeout: 15000 });
   // REGRESSION (stale-fallback overwrite): when the Blob GET fails and
   // loadState falls back (legacy Supabase / local cache), the session's
   // draft is based on that stale snapshot. A later save must NOT blindly

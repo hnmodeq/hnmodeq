@@ -198,7 +198,22 @@
     if (!tags.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<button type="button" class="tag-filter tag-filter-all${activeTags.size ? '' : ' is-on'}" data-tag-all="1">همه ویدیوها</button>` + tags.map(tag => `<button type="button" class="tag-filter${activeTags.has(tag.id) ? ' is-on' : ''}" data-tag="${C.esc(tag.id)}" style="--tag:${C.esc(tag.color)}"><i></i>${C.esc(tag.title)}</button>`).join('');
   }
+  function applyMaintenance() {
+    const on = !!((state.settings || {}).maintenanceMode);
+    document.body.classList.toggle('maintenance', on);
+    const box = $('#gallery-maintenance');
+    if (box) {
+      box.hidden = !on;
+      if (on) {
+        const t = $('#gallery-maintenance-text'); if (t) t.textContent = state.settings.maintenanceText || '';
+        const f = $('#tag-filters'); if (f) f.hidden = true;
+        const e = $('#gallery-empty'); if (e) e.hidden = true;
+      }
+    }
+  }
   function render() {
+    applyMaintenance();
+    if ((state.settings || {}).maintenanceMode) { grid.replaceChildren(); grid.setAttribute('aria-busy', 'false'); visible = []; return; }
     const sections = sectionsView;
     grid.classList.toggle('gallery-grid', !sections.length);
     grid.replaceChildren(); grid.setAttribute('aria-busy', 'false'); grid.style.minHeight = '';
