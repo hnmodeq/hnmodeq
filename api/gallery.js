@@ -98,11 +98,15 @@ function repairFingerprint(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   const settings = (data.settings && typeof data.settings === 'object') ? data.settings : {};
   const theme = (settings.theme && typeof settings.theme === 'object') ? settings.theme : {};
-  const themeIsDefault = (theme.accent || REPAIR_DEFAULT_THEME.accent) === REPAIR_DEFAULT_THEME.accent
-    && (theme.accent2 || REPAIR_DEFAULT_THEME.accent2) === REPAIR_DEFAULT_THEME.accent2
-    && (theme.background || REPAIR_DEFAULT_THEME.background) === REPAIR_DEFAULT_THEME.background
-    && (theme.surface || REPAIR_DEFAULT_THEME.surface) === REPAIR_DEFAULT_THEME.surface;
-  if (!themeIsDefault) return false;
+  // The owner's brand accent is yellow (#ffcf40); the legacy default
+  // purple means the theme was never customized (or was reverted to
+  // the ancient snapshot). The other theme fields can legitimately
+  // hold partial customizations carried in by a stale-cache save, so
+  // the accent alone is the reliable marker. A deliberate purple
+  // accent would be flipped once here and can simply be re-picked in
+  // the panel afterwards.
+  const accent = String(theme.accent || REPAIR_DEFAULT_THEME.accent).toLowerCase();
+  if (accent !== REPAIR_DEFAULT_THEME.accent) return false;
   const items = (data.items && typeof data.items === 'object' && !Array.isArray(data.items)) ? data.items : {};
   const itemsEmpty = Object.keys(items).length === 0;
   const titleDefault = !settings.siteTitle || settings.siteTitle === 'گالری ویدیوها | حسین مدق';
@@ -150,8 +154,9 @@ async function maybeRepairState(parsed) {
     if (!repaired) return parsed;
     const next = { revision: (Number(parsed.revision) || 0) + 1, data: repaired, updatedAt: new Date().toISOString() };
     await put('gallery/state.json', JSON.stringify(next), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+    console.log('[state-repair] applied, new revision', next.revision);
     return next;
-  } catch { return parsed; }
+  } catch (error) { console.warn('[state-repair] failed, serving stored state as-is:', error && error.message); return parsed; }
 }
 
 async function readState() {

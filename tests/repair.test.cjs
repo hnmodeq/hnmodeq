@@ -93,3 +93,13 @@ test('no inventory videos means no repair write', () => {
   assert.equal(buildRepairState(broken(), []), null);
   assert.equal(buildRepairState(broken(), null), null);
 });
+
+test('partially customized theme with default purple accent still repairs', () => {
+  const data = broken();
+  data.settings.theme.background = '#000000';
+  data.settings.theme.surface = '#161616';
+  assert.equal(repairFingerprint(data), true);
+  const repaired = buildRepairState(data, ['1.mp4']);
+  assert.equal(repaired.settings.theme.accent, '#ffcf40');
+  assert.equal(repaired.settings.theme.background, '#000000');
+});
