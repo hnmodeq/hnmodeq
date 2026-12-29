@@ -178,11 +178,9 @@ body.tags-bg .tag-filter.is-on{color:var(--text)}
   .dialog-bar{background:transparent}
 }
 @media (min-width:901px){
-  .video-dialog-inner{display:grid;grid-template-rows:minmax(0,1fr) auto}
-  .video-stage{min-height:0}
+  .video-dialog{aspect-ratio:auto;height:fit-content}
+  .video-dialog-inner{position:relative;display:flex;flex-direction:column}
+  .dialog-close{position:static;align-self:flex-end;margin:10px 12px 4px}
+  .video-stage{flex:1 1 auto;min-height:0;width:100%;aspect-ratio:9/16;height:auto}
   .dialog-bar{position:static;background:none;padding:10px 14px 14px}
 }
-
-/* close button fades out while the mouse is idle, returns on move (JS toggles .is-hidden) */
-.dialog-close{transition:opacity .35s ease}
-.dialog-close.is-hidden{opacity:0;pointer-events:none}
