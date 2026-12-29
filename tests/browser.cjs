@@ -283,7 +283,7 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('.profile-contacts a').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)'); // contact links follow the chosen accent (#2563eb)
   if (await page.locator('.profile-contact-text').count()) assert.equal(await page.locator('.profile-contact-text').first().evaluate(el => getComputedStyle(el).color), 'rgb(37, 99, 235)');
   await page.setViewportSize({ width: 390, height: 844 }); // back to the mobile viewport the flows below expect
-  // tags: create two, tag a video, attach one to a whole section; homepage AND-filtering; dialog copy/prev-next
+  // tags: create two, tag a video, attach one to a whole section; homepage single-select filtering; dialog copy/prev-next
   await admin.fill('#tag-new-title', 'بازیگری');
   await admin.evaluate(() => { const el = document.querySelector('#tag-new-color'); el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await admin.locator('#tag-add').click();
@@ -306,16 +306,21 @@ const C = require('../gallery-core.js');
   assert.ok(await page.locator('.gallery-card .card-tag').count() >= 1); // tag pills on cards
   assert.equal(await page.locator('.gallery-card .card-tag').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // tag pills are background-less by default
   assert.equal(await page.locator('#tag-filters .tag-filter').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)'); // filter chips are background-less too
+  assert.equal(await page.locator('#tag-filters .tag-filter').first().evaluate(el => getComputedStyle(el).borderTopWidth), '0px'); // and borderless
   assert.match(await page.locator('.gallery-card').first().evaluate(el => getComputedStyle(el, '::before').backgroundImage), /linear-gradient/); // black gradient under cards keeps tags readable
   assert.ok((await page.locator('.profile-sec h3').allInnerTexts()).some(t => t.trim() === 'نرم‌افزارها')); // skills block is headed نرم‌افزارها like the other CV sections
   await page.locator('#tag-filters .tag-filter', { hasText: 'بازیگری' }).click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length < n, allCards, { timeout: 10000 });
   const actingCards = await page.locator('.gallery-card').count();
   assert.ok(actingCards >= 1 && actingCards < allCards);
-  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // AND: بازیگری + ادیت
+  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // single-select: switching tag replaces the previous one
   await page.waitForTimeout(600);
-  const bothCards = await page.locator('.gallery-card').count();
-  assert.ok(bothCards >= 1 && bothCards <= actingCards); // only videos having BOTH tags
+  assert.equal(await page.locator('#tag-filters .tag-filter.is-on', { hasText: 'بازیگری' }).count(), 0); // بازیگری deselected
+  assert.equal(await page.locator('#tag-filters .tag-filter.is-on', { hasText: 'ادیت' }).count(), 1);
+  const editOnlyCards = await page.locator('.gallery-card').count();
+  assert.ok(editOnlyCards >= 1 && editOnlyCards !== actingCards); // filtered by ادیت alone now
+  await page.locator('#tag-filters .tag-filter', { hasText: 'ادیت' }).click(); // clicking the active chip again clears the filter
+  await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
   await page.locator('#tag-filters .tag-filter-all').click();
   await page.waitForFunction(n => document.querySelectorAll('.gallery-card').length === n, allCards, { timeout: 10000 });
   // per-video exclusion: a section tag can be turned off for a single video

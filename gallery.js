@@ -323,7 +323,7 @@
     const all = event.target.closest('[data-tag-all]');
     const btn = event.target.closest('[data-tag]');
     if (all) activeTags.clear();
-    else if (btn) { const id = btn.dataset.tag; if (activeTags.has(id)) activeTags.delete(id); else activeTags.add(id); }
+    else if (btn) { const id = btn.dataset.tag; activeTags = activeTags.has(id) && activeTags.size === 1 ? new Set() : new Set([id]); } // single-select: one tag at a time; clicking it again clears
     else return;
     renderTagFilters(); render();
   });
