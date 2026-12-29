@@ -15,7 +15,7 @@ const C = require('../gallery-core.js');
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, locale: 'fa-IR' });
   // Legacy Supabase state is only a read fallback now; answer fast-404 so
   // loadState falls back to clean defaults (the dev server serves Blob state).
-  await context.route('https://jspgikjakrqhvkgrkdku.supabase.co/**', route => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await context.route('https://izwisihqqrlbuosfxphw.supabase.co/**', route => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
   const errors = [];
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
   await page.goto(`${base}/`, { waitUntil: 'networkidle' }); // gallery IS the homepage now

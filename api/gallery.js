@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 
 const OWNER = process.env.GALLERY_ADMIN_EMAIL || 'hnmodeq@gmail.com';
-const SUPABASE_URL = process.env.GALLERY_SUPABASE_URL || 'https://jspgikjakrqhvkgrkdku.supabase.co';
-const SUPABASE_ANON = process.env.GALLERY_SUPABASE_ANON_KEY || 'sb_publishable_O1ICmFwK3f47Bdd9nvhrQQ_6yo8VolE';
+const SUPABASE_URL = process.env.GALLERY_SUPABASE_URL || 'https://izwisihqqrlbuosfxphw.supabase.co';
+const SUPABASE_ANON = process.env.GALLERY_SUPABASE_ANON_KEY || 'sb_publishable_4-siZJ_2jeiVEGLNRcrqOQ_H8LwR6rg';
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp)(?:$|[?#])/i;
 const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif)(?:$|[?#])/i;
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v', 'video/ogg', 'video/x-matroska', 'video/avi', 'video/mpeg', 'video/3gpp', 'application/octet-stream'];

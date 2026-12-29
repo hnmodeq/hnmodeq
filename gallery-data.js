@@ -8,8 +8,8 @@
   //   checks (Blob state.json is a mirror/fallback). If the API is
   //   unreachable, loadState() falls back to reading the same table
   //   with the public key (read-only emergency path).
-  const SUPABASE_URL = 'https://jspgikjakrqhvkgrkdku.supabase.co';
-  const SUPABASE_ANON = 'sb_publishable_O1ICmFwK3f47Bdd9nvhrQQ_6yo8VolE';
+  const SUPABASE_URL = 'https://izwisihqqrlbuosfxphw.supabase.co';
+  const SUPABASE_ANON = 'sb_publishable_4-siZJ_2jeiVEGLNRcrqOQ_H8LwR6rg';
   const SESSION_KEY = 'hnmodeq-admin-session';
   const CACHE_KEY = 'hnmodeq-gallery-state-v1';
   let revision = 0; // Blob-state revision last known (0 = not created yet)

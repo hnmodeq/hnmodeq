@@ -21,8 +21,8 @@ window.CV_DATA_DEFAULTS =
     "linkedin": ""
   },
   "supabase": {
-    "url": "https://jspgikjakrqhvkgrkdku.supabase.co",
-    "anonKey": "sb_publishable_O1ICmFwK3f47Bdd9nvhrQQ_6yo8VolE"
+    "url": "https://izwisihqqrlbuosfxphw.supabase.co",
+    "anonKey": "sb_publishable_4-siZJ_2jeiVEGLNRcrqOQ_H8LwR6rg"
   },
   "profile": {
     "image": "assets/profile.jpg",
