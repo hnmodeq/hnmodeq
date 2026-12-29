@@ -334,39 +334,6 @@ function probeStream(url) {
 }
 
 async function get(req, res) {
-  if (req.query?.blobstate) {
-    // TEMPORARY recovery reader (remove after use): returns the raw
-    // legacy Blob state file so panel settings lost in the Blob-to-DB
-    // move (gallery tags, CV section order, item overrides) can be
-    // merged back into the database. Same public data class as
-    // ?state=1. Always answers HTTP 200 with an ok flag (diagnostics
-    // tooling treats 5xx as transport failure), races every read
-    // against a deadline (the quota-limited Blob API retries
-    // internally and would otherwise hang the function), and tries
-    // the fast-failing public read before the token read.
-    const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_' + ms)), ms))]);
-    const errors = [];
-    try {
-      const storeId = String(process.env.HNMODEQ_STORE_ID || '').replace(/^store_/i, '').toLowerCase();
-      if (!storeId) throw new Error('NO_STORE_ID');
-      const started = Date.now();
-      const response = await withTimeout(fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`), 5000);
-      if (!response.ok) throw new Error('PUBLIC_HTTP_' + response.status);
-      const parsed = await response.json();
-      return reply(res, 200, { ok: true, source: 'blob-raw', via: 'public-get', ms: Date.now() - started, revision: parsed.revision ?? null, updatedAt: parsed.updatedAt || '', data: parsed.data || parsed }, 'no-store');
-    } catch (error) { errors.push('public-get: ' + String(error?.message || error).slice(0, 200)); }
-    try {
-      const started = Date.now();
-      const text = await withTimeout((async () => {
-        const result = await blobGet('gallery/state.json', { access: 'public', token: token() });
-        if (!result || !result.stream) throw new Error('BLOB_NOT_FOUND');
-        return new Response(result.stream).text();
-      })(), 7000);
-      const parsed = JSON.parse(text);
-      return reply(res, 200, { ok: true, source: 'blob-raw', via: 'token-get', ms: Date.now() - started, revision: parsed.revision ?? null, updatedAt: parsed.updatedAt || '', data: parsed.data || parsed }, 'no-store');
-    } catch (error) { errors.push('token-get: ' + String(error?.message || error).slice(0, 200)); }
-    return reply(res, 200, { ok: false, code: 'BLOB_READ_FAILED', errors }, 'no-store');
-  }
   if (req.query?.state) {
     let current;
     try { current = await readState(); }
