@@ -57,7 +57,7 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.controls && video.playsInline), true);
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.hasAttribute('disablepictureinpicture')), true); // no PiP pop-out icon in the player
   assert.equal(await page.locator('#video-dialog').evaluate(el => getComputedStyle(el).borderTopWidth), '0px'); // no accent frame around the player
-  assertPortrait(await portrait(page.locator('#video-dialog')));
+  { const d = (await portrait(page.locator('#video-dialog')))[0]; const v = (await portrait(page.locator('#gallery-video')))[0]; assert.ok(d.height > v.height + 60 && Math.abs(d.width - v.width) < 2); } // desktop: close/bar toolbars sit outside the 9:16 video
   assertPortrait(await portrait(page.locator('#gallery-video')));
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   const beforePlayer = await page.locator('#gallery-video').evaluate(video => video.currentTime); await page.waitForTimeout(350); assert.ok(await page.locator('#gallery-video').evaluate(video => video.currentTime) > beforePlayer);
@@ -342,7 +342,8 @@ const C = require('../gallery-core.js');
   await page.locator('.gallery-card').first().click();
   await page.waitForSelector('#video-dialog[open]');
   assert.equal(await page.evaluate(() => document.getElementById('dialog-prev').parentElement === document.getElementById('dialog-next').parentElement && document.getElementById('dialog-copy').parentElement !== document.getElementById('dialog-prev').parentElement), true); // share button sits outside the prev/next group
-  assert.equal(await page.evaluate(() => { const c = document.getElementById('dialog-copy').getBoundingClientRect(); const n = document.getElementById('dialog-next').getBoundingClientRect(); return c.top > n.bottom - 4; }), true); // share button is on its own row under prev/next
+  assert.equal(await page.evaluate(() => { const c = document.getElementById('dialog-copy').getBoundingClientRect(); const n = document.getElementById('dialog-next').getBoundingClientRect(); return Math.abs(c.top - n.top) < 40 && c.left > n.right; }), true); // share and prev/next share one row: share right, prev/next left
+  assert.ok(await page.evaluate(() => document.querySelector('.dialog-bar').getBoundingClientRect().top >= document.querySelector('.video-stage').getBoundingClientRect().bottom - 2)); // desktop: controls sit below the video, not overlaid on it
   assert.equal((await page.locator('#dialog-prev').innerText()).trim(), 'ویدیوی قبلی');
   assert.equal((await page.locator('#dialog-copy').innerText()).trim(), 'اشتراک گذاری');
   assert.ok((await page.locator('#dialog-tags').innerText()).includes('بازیگری')); // video tags shown in player
@@ -354,6 +355,13 @@ const C = require('../gallery-core.js');
   await page.waitForFunction(before => document.querySelector('#video-dialog')?.getAttribute('aria-label') !== before, labelBefore, { timeout: 10000 });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 390, height: 844 }); // mobile: gradient starts at the very bottom of the player
+  await page.locator('.gallery-card').first().click();
+  await page.waitForSelector('#video-dialog[open]');
+  assert.match(await page.locator('.video-stage').evaluate(el => getComputedStyle(el, '::after').backgroundImage), /linear-gradient/);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 1440, height: 1050 });
   // cleanup tags then restore mobile viewport
   await admin.locator('[data-tag-delete]').first().click();
   await admin.waitForTimeout(300);
