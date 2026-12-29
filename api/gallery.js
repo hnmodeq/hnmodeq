@@ -153,10 +153,63 @@ async function maybeRepairState(parsed) {
     const repaired = buildRepairState(data, pathnames);
     if (!repaired) return parsed;
     const next = { revision: (Number(parsed.revision) || 0) + 1, data: repaired, updatedAt: new Date().toISOString() };
-    await put('gallery/state.json', JSON.stringify(next), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+    try {
+      const saved = await writeDbState(repaired, Number(parsed.revision) || 0);
+      if (saved) { next.revision = saved.revision; next.updatedAt = saved.updatedAt || next.updatedAt; }
+    } catch { /* DB not configured/reachable: Blob mirror below still applies */ }
+    await mirrorBlobState(next.revision, next.data, next.updatedAt);
     console.log('[state-repair] applied, new revision', next.revision);
     return next;
   } catch (error) { console.warn('[state-repair] failed, serving stored state as-is:', error && error.message); return parsed; }
+}
+
+// ── Primary state store: Supabase Postgres (hnmodeq_state) ───────────
+// Panel state + resume live in a Postgres row (id=1: jsonb data +
+// optimistic revision), accessed server-side with the secret key
+// (SUPABASE_SECRET_KEY, legacy name SUPABASE_SERVICE_ROLE_KEY).
+// Writes are conditional on the expected revision, so a stale draft
+// can never blindly overwrite newer data. When no key is configured
+// (or the DB is unreachable), reads fall back to the legacy Blob
+// file and writes go to Blob only. Blob also mirrors every DB write
+// best-effort, so either store can serve as the other's fallback.
+const DB_TABLE = 'hnmodeq_state';
+const dbKey = () => process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+async function readDbState() {
+  const key = dbKey();
+  if (!key) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${DB_TABLE}?id=eq.1&select=data,revision,updated_at`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('DB_READ_FAILED');
+  const rows = await res.json().catch(() => []);
+  if (!Array.isArray(rows) || !rows.length || !rows[0].data) return null;
+  return { revision: Number(rows[0].revision) || 0, data: rows[0].data, updatedAt: rows[0].updated_at || '' };
+}
+async function writeDbState(data, baseRevision) {
+  const key = dbKey();
+  if (!key) return null;
+  const base = Number(baseRevision) || 0;
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${DB_TABLE}?id=eq.1&revision=eq.${base}`, {
+    method: 'PATCH', headers, signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ data, revision: base + 1, updated_at: new Date().toISOString() }),
+  });
+  if (!res.ok) throw new Error('DB_WRITE_FAILED');
+  const rows = await res.json().catch(() => []);
+  if (Array.isArray(rows) && rows.length) return { revision: base + 1, data: rows[0].data || data, updatedAt: rows[0].updated_at || '' };
+  // No row matched: the revision moved (conflict), or the row does
+  // not exist yet (first DB write from a rev-0 client).
+  if (base !== 0) { const error = new Error('STATE_CONFLICT'); error.stateConflict = true; throw error; }
+  const ins = await fetch(`${SUPABASE_URL}/rest/v1/${DB_TABLE}`, {
+    method: 'POST', headers: { ...headers, Prefer: 'return=representation,resolution=merge-duplicates' }, signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ id: 1, data, revision: 1, updated_at: new Date().toISOString() }),
+  });
+  if (!ins.ok) { const error = new Error('STATE_CONFLICT'); error.stateConflict = true; throw error; }
+  return { revision: 1, data, updatedAt: new Date().toISOString() };
+}
+async function mirrorBlobState(revision, data, updatedAt) {
+  try {
+    await put('gallery/state.json', JSON.stringify({ revision, data, updatedAt: updatedAt || new Date().toISOString() }), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+  } catch { /* mirror is best-effort; the DB is primary */ }
 }
 
 async function readState() {
@@ -167,6 +220,10 @@ async function readState() {
   // and the handlers refuse (503) instead of writing. A successfully
   // read state passes through maybeRepairState (one-time rescue for
   // the stale-fallback overwrite; no-op for healthy states).
+  try {
+    const db = await readDbState();
+    if (db && db.data) return maybeRepairState({ revision: db.revision, data: db.data, updatedAt: db.updatedAt });
+  } catch { /* DB unavailable: fall through to the Blob stores below */ }
   let parsed = null;
   let readFailed = false;
   try {
@@ -338,7 +395,18 @@ async function post(req, res) {
     const currentRevision = current ? Number(current.revision) || 0 : 0;
     if ((Number(req.body.baseRevision) || 0) !== currentRevision) return reply(res, 409, { error: 'نسخه قدیمی است؛ صفحه را تازه کنید.', code: 'STATE_CONFLICT', revision: currentRevision });
     const next = { revision: currentRevision + 1, data, updatedAt: new Date().toISOString() };
-    await put('gallery/state.json', JSON.stringify(next), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+    if (dbKey()) {
+      // DB is primary when configured: never fake success on a failed
+      // DB write (that would diverge DB and Blob mirror silently).
+      try { await writeDbState(data, currentRevision); }
+      catch (error) {
+        if (error && error.stateConflict) return reply(res, 409, { error: 'نسخه قدیمی است؛ صفحه را تازه کنید.', code: 'STATE_CONFLICT', revision: currentRevision });
+        return reply(res, 502, { error: 'ذخیره در دیتابیس ناموفق بود؛ دوباره تلاش کنید.', code: 'DB_WRITE_FAILED' });
+      }
+      await mirrorBlobState(next.revision, data, next.updatedAt);
+    } else {
+      await put('gallery/state.json', JSON.stringify(next), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+    }
     return reply(res, 200, { ok: true, revision: next.revision, data });
   }
   if (req.body?.action === 'transcode') {
@@ -398,4 +466,4 @@ module.exports = async function handler(req, res) {
     return reply(res, Number(error.status) || 502, { error: error.status === 503 ? error.message : error.status === 401 || error.status === 403 || error.status === 400 ? error.message : 'ارتباط با Vercel Blob برقرار نشد؛ دوباره تلاش کنید.', code: error.code || 'GALLERY_ERROR' });
   }
 };
-module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream, transcodeToH264, videoCodecOf, repairFingerprint, buildRepairState };
+module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream, transcodeToH264, videoCodecOf, repairFingerprint, buildRepairState, readDbState, writeDbState };
