@@ -153,44 +153,70 @@
     }
     applyTheme();
     renderSidebar();
+    if (state.settings.maintenanceMode) {
+      document.body.classList.add('maintenance');
+      const box = $('#video-maintenance');
+      if (box) { box.hidden = false; const t = $('#video-maintenance-text'); if (t) t.textContent = state.settings.maintenanceText || ''; }
+      return;
+    }
     const seg = segmentKey();
     const segLower = seg.toLowerCase();
     const target = flat.find(item => item.key === seg || slugOf(item.key) === seg || slugOf(item.key).toLowerCase() === segLower) || items.find(item => item.key === seg || slugOf(item.key) === seg || slugOf(item.key).toLowerCase() === segLower);
     const player = $('#video-player');
     if (!target) { document.title = 'ویدیو پیدا نشد | حسین مدق'; const nf = $('#video-notfound'); if (nf) nf.hidden = false; return; }
-    document.title = `${target.title} | حسین مدق`;
-    player.loop = !!state.settings.loop;
-    player.muted = !!state.settings.muted;
-    player.poster = C.posterFor(target);
-    player.src = target.src;
-    const attempt = player.play();
-    if (attempt) attempt.catch(() => { player.muted = true; const retry = player.play(); if (retry) retry.catch(() => {}); });
-    $('#video-tags').innerHTML = tagPills(target, 'video-tag-pills');
-    const at = flat.findIndex(item => item.key === target.key);
+    // In-place prev/next: swap the player content without navigating,
+    // so the resume sidebar/layout never reloads (URL still updates
+    // via pushState, and back/forward works through popstate).
+    let currentKey = target.key;
+    const tagsEl = $('#video-tags');
+    const randomGrid = $('#video-random');
+    const randomWrap = $('#video-random-wrap');
+    const renderSuggestions = item => {
+      const ids = new Set(C.effectiveTags(state, item).map(tag => tag.id));
+      const others = flat.filter(other => other.key !== item.key)
+        .map(other => ({ item: other, score: C.effectiveTags(state, other).reduce((n, tag) => n + (ids.has(tag.id) ? 1 : 0), 0), rnd: Math.random() }))
+        .sort((a, b) => b.score - a.score || b.rnd - a.rnd)
+        .map(entry => entry.item);
+      randomGrid.replaceChildren();
+      others.slice(0, 6).forEach(other => {
+        const a = document.createElement('a');
+        a.className = 'video-random-card';
+        a.href = `/v/${encodeURIComponent(slugOf(other.key))}`;
+        a.setAttribute('aria-label', `پخش ویدیو: ${other.title}`);
+        const poster = C.posterFor(other);
+        a.innerHTML = `${poster ? `<img src="${C.esc(poster)}" alt="" loading="lazy">` : ''}${tagPills(other)}`;
+        randomGrid.append(a);
+      });
+      if (randomWrap) randomWrap.hidden = !others.length;
+    };
+    const showItem = (item, push) => {
+      if (!item) return;
+      currentKey = item.key;
+      document.title = `${item.title} | حسین مدق`;
+      player.loop = !!state.settings.loop;
+      player.muted = !!state.settings.muted;
+      player.poster = C.posterFor(item);
+      player.src = item.src;
+      const attempt = player.play();
+      if (attempt) attempt.catch(() => { player.muted = true; const retry = player.play(); if (retry) retry.catch(() => {}); });
+      tagsEl.innerHTML = tagPills(item, 'video-tag-pills');
+      renderSuggestions(item);
+      if (push) history.pushState({}, '', `/v/${encodeURIComponent(slugOf(item.key))}`);
+    };
     const go = dir => {
+      const at = flat.findIndex(item => item.key === currentKey);
       if (at < 0 || !flat.length) return;
       const next = flat[(at + dir + flat.length) % flat.length];
-      if (next) location.href = `/v/${encodeURIComponent(slugOf(next.key))}`;
+      if (next) showItem(next, true);
     };
     $('#video-next')?.addEventListener('click', () => go(1));
     $('#video-prev')?.addEventListener('click', () => go(-1));
-    const targetTagIds = new Set(C.effectiveTags(state, target).map(tag => tag.id));
-    const others = flat.filter(item => item.key !== target.key)
-      .map(item => ({ item, score: C.effectiveTags(state, item).reduce((n, tag) => n + (targetTagIds.has(tag.id) ? 1 : 0), 0), rnd: Math.random() }))
-      .sort((a, b) => b.score - a.score || b.rnd - a.rnd)
-      .map(entry => entry.item);
-    const grid = $('#video-random');
-    others.slice(0, 6).forEach(item => {
-      const a = document.createElement('a');
-      a.className = 'video-random-card';
-      a.href = `/v/${encodeURIComponent(slugOf(item.key))}`;
-      a.setAttribute('aria-label', `پخش ویدیو: ${item.title}`);
-      const poster = C.posterFor(item);
-      a.innerHTML = `${poster ? `<img src="${C.esc(poster)}" alt="" loading="lazy">` : ''}${tagPills(item)}`;
-      grid.append(a);
+    window.addEventListener('popstate', () => {
+      const segNow = segmentKey();
+      const item = flat.find(entry => entry.key === segNow || slugOf(entry.key) === segNow) || items.find(entry => entry.key === segNow || slugOf(entry.key) === segNow);
+      if (item && item.key !== currentKey) showItem(item, false);
     });
-    const wrap = $('#video-random-wrap');
-    if (wrap) wrap.hidden = !others.length;
+    showItem(target, false);
   }
   load();
 })();

@@ -162,3 +162,9 @@ body.tags-bg .tag-filter-all.is-on{background:var(--gradient);color:#14141c}
 /* share button: own sub-row under prev/next, hug inline-end without stretching */
 .dialog-share-row{flex-basis:100%;display:flex}
 .dialog-copy-btn{flex-basis:auto}
+
+/* Maintenance mode («در دست تغییرات»): gallery/video areas replaced by a message; resume stays visible */
+.gallery-maintenance,.video-maintenance{padding:64px 16px;text-align:center}
+.gallery-maintenance p,.video-maintenance p{font-size:clamp(20px,3.4vw,30px);font-weight:700;line-height:1.9;margin:0 auto;max-width:720px}
+.gallery-maintenance[hidden],.video-maintenance[hidden]{display:none!important}
+body.maintenance .video-page-player,body.maintenance .video-page-tags,body.maintenance .video-notfound,body.maintenance #video-random-wrap{display:none!important}

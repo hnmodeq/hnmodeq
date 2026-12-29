@@ -256,6 +256,8 @@
     $('#set-shuffleflat').checked = settings.shuffleWhenFlat === true;
     $('#set-shuffleflat').disabled = settings.showSections !== false;
     $('#set-tagpillbg').checked = settings.tagPillBackground === true;
+    $('#set-maintenance').checked = settings.maintenanceMode === true;
+    { const mt = $('#set-maintenancetext'); if (mt) mt.value = settings.maintenanceText || ''; }
     document.documentElement.style.setProperty('--admin-cols', String(settings.columns || 5));
     const titleInput = $('#set-title');
     if (titleInput && document.activeElement !== titleInput) titleInput.value = settings.siteTitle || '';
@@ -697,6 +699,8 @@
   $('#set-showsections')?.addEventListener('change', event => { state.settings.showSections = event.target.checked; const sh = $('#set-shuffleflat'); if (sh) sh.disabled = event.target.checked; markDirty(); });
   $('#set-shuffleflat')?.addEventListener('change', event => { state.settings.shuffleWhenFlat = event.target.checked; markDirty(); });
   $('#set-tagpillbg')?.addEventListener('change', event => { state.settings.tagPillBackground = event.target.checked; markDirty(); });
+  $('#set-maintenance')?.addEventListener('change', event => { state.settings.maintenanceMode = event.target.checked; markDirty(); });
+  $('#set-maintenancetext')?.addEventListener('input', event => { state.settings.maintenanceText = event.target.value; markDirty(); });
   $('#profile-file')?.addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = '';
     if (!file) return;

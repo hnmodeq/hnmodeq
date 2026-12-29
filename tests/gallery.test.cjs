@@ -314,3 +314,12 @@ test('api exposes codec probe and HEVC-to-H264 transcode', () => {
   const data = fs.readFileSync(path.join(root, 'gallery-data.js'), 'utf8');
   assert.match(data, /transcodeBlob/);
 });
+
+test('maintenance mode defaults off and round-trips through normalizeState', () => {
+  const d = C.normalizeState({});
+  assert.equal(d.settings.maintenanceMode, false);
+  assert.ok(typeof d.settings.maintenanceText === 'string' && d.settings.maintenanceText.length > 0);
+  const on = C.normalizeState({ settings: { maintenanceMode: true, maintenanceText: 'به‌زودی برمی‌گردیم' } });
+  assert.equal(on.settings.maintenanceMode, true);
+  assert.equal(on.settings.maintenanceText, 'به‌زودی برمی‌گردیم');
+});
