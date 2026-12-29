@@ -3,11 +3,11 @@
   // Admin auth + gallery state.
   // - Login: POST /api/gallery {action:'login'} with username/password;
   //   the server (env GALLERY_ADMIN_*) returns a stateless admin token.
-  // - State: stored as gallery/state.json in Vercel Blob, read via
-  //   GET /api/gallery?state=1 and written via POST {action:'state'}
-  //   with optimistic revision checks. Until the first admin save
-  //   creates it, loadState() falls back to the legacy Supabase row
-  //   (read-only migration path).
+  // - State: stored in the hnmodeq_state Supabase table, accessed
+  //   server-side via GET/POST /api/gallery with optimistic revision
+  //   checks (Blob state.json is a mirror/fallback). If the API is
+  //   unreachable, loadState() falls back to reading the same table
+  //   with the public key (read-only emergency path).
   const SUPABASE_URL = 'https://jspgikjakrqhvkgrkdku.supabase.co';
   const SUPABASE_ANON = 'sb_publishable_O1ICmFwK3f47Bdd9nvhrQQ_6yo8VolE';
   const SESSION_KEY = 'hnmodeq-admin-session';
@@ -56,7 +56,7 @@
       if (value && value.data) { revision = Number(value.revision) || 0; const normalized = core().normalizeState(value.data); cacheLocal(normalized); lastKnownJson = JSON.stringify(normalized); return normalized; }
     } catch { /* fall through to the legacy migration source */ }
     try {
-      const response = await fetch(`${SUPABASE_URL}/rest/v1/gallery_data?id=eq.1&select=data,revision`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/hnmodeq_state?id=eq.1&select=data,revision`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}`, Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
       if (response.ok) {
         const rows = await response.json();
         if (Array.isArray(rows) && rows.length && rows[0].data) {
