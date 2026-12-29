@@ -67,35 +67,128 @@ function isAdminToken(req) {
   const got = Buffer.from(match[1]); const exp = Buffer.from(expected);
   return got.length === exp.length && timingSafeEqual(got, exp);
 }
+// ── One-time rescue for the stale-fallback overwrite ─────────────────
+// The stored state was silently replaced with the normalized legacy
+// (pre-Blob) snapshot: full-default purple theme, default site title,
+// no sections, no tags and an EMPTY items map — all videos exist in
+// Blob, but no (or stale-src) state entries point at them, so cards
+// render from inventory while playback/sections/settings are broken.
+// When that exact fingerprint is seen on read, rebuild the owner's
+// known-good settings (rev-29 values) plus one items entry per
+// inventory video, persist once, and serve the repaired state. The
+// fingerprint disappears after the write, so this fires exactly once.
+// Existing item entries are preserved; only the source fields the
+// inventory owns (src/url/pathname/poster) are stripped so a stale
+// saved value can never shadow the live Blob URL.
+const REPAIR_DEFAULT_THEME = { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925' };
+const REPAIR_DEFAULT_TITLES = ['بخش اول', 'بخش دوم', 'بخش سوم', 'بخش چهارم'];
+const REPAIR_SECTIONS = [
+  ['sec-videography', 'ویدیوگرافی / تولید محتوا'],
+  ['sec-motion', 'موشن گرافیک'],
+  ['sec-editing', 'ادیت ویدیو'],
+  ['sec-color', 'اصلاح رنگ'],
+  ['sec-beforeafter', 'قبل و بعد برخی از نمونه کارها'],
+  ['sec-shooting', 'تصویر برداری'],
+];
+function repairSectionsBroken(sections) {
+  const list = Array.isArray(sections) ? sections : [];
+  return !list.length || list.every(section => REPAIR_DEFAULT_TITLES.includes(section && (section.nameFa || section.title)));
+}
+function repairFingerprint(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const settings = (data.settings && typeof data.settings === 'object') ? data.settings : {};
+  const theme = (settings.theme && typeof settings.theme === 'object') ? settings.theme : {};
+  const themeIsDefault = (theme.accent || REPAIR_DEFAULT_THEME.accent) === REPAIR_DEFAULT_THEME.accent
+    && (theme.accent2 || REPAIR_DEFAULT_THEME.accent2) === REPAIR_DEFAULT_THEME.accent2
+    && (theme.background || REPAIR_DEFAULT_THEME.background) === REPAIR_DEFAULT_THEME.background
+    && (theme.surface || REPAIR_DEFAULT_THEME.surface) === REPAIR_DEFAULT_THEME.surface;
+  if (!themeIsDefault) return false;
+  const items = (data.items && typeof data.items === 'object' && !Array.isArray(data.items)) ? data.items : {};
+  const itemsEmpty = Object.keys(items).length === 0;
+  const titleDefault = !settings.siteTitle || settings.siteTitle === 'گالری ویدیوها | حسین مدق';
+  return itemsEmpty || repairSectionsBroken(data.sections) || titleDefault;
+}
+function buildRepairState(data, pathnames) {
+  if (!repairFingerprint(data) || !Array.isArray(pathnames) || !pathnames.length) return null;
+  const settings = { ...((data.settings && typeof data.settings === 'object') ? data.settings : {}) };
+  const themeIn = (settings.theme && typeof settings.theme === 'object') ? settings.theme : {};
+  settings.theme = { accent: '#ffcf40', accent2: '#ffcf40', background: '#000000', surface: '#161616', text: themeIn.text || '#f6f5fb' };
+  settings.siteTitle = 'حسین مدق | نمونه کار | رزومه';
+  settings.columns = 6;
+  settings.cvTextSize = 'sm';
+  settings.cvBackground = '#303030';
+  settings.cvPadding = 20;
+  settings.cvRadius = 28;
+  settings.cvScrollSync = false;
+  settings.profileVersion = 2;
+  settings.layoutVersion = 2;
+  settings.sectionsSeeded = true;
+  const profile = { ...((settings.profile && typeof settings.profile === 'object') ? settings.profile : {}) };
+  profile.hiddenSections = ['experiences', 'education', 'courses', 'languages', 'achievements'];
+  profile.hiddenContacts = ['website', 'instagram', 'linkedin'];
+  settings.profile = profile;
+  const sections = repairSectionsBroken(data.sections)
+    ? REPAIR_SECTIONS.map(([id, nameFa]) => ({ id, nameFa, nameEn: '', description: '', tags: [] }))
+    : data.sections;
+  const items = {};
+  const itemsIn = (data.items && typeof data.items === 'object' && !Array.isArray(data.items)) ? data.items : {};
+  for (const [key, entry] of Object.entries(itemsIn)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const clean = { ...entry };
+    if (clean.manual !== true) { delete clean.src; delete clean.url; delete clean.pathname; delete clean.poster; }
+    items[key] = clean;
+  }
+  for (const pathname of pathnames) if (!(pathname in items)) items[pathname] = {};
+  return { ...data, settings, sections, items };
+}
+async function maybeRepairState(parsed) {
+  const data = parsed && parsed.data;
+  if (!data || !repairFingerprint(data)) return parsed;
+  try {
+    const pathnames = (await inventory()).filter(isVideo).map(item => item.pathname).filter(Boolean);
+    const repaired = buildRepairState(data, pathnames);
+    if (!repaired) return parsed;
+    const next = { revision: (Number(parsed.revision) || 0) + 1, data: repaired, updatedAt: new Date().toISOString() };
+    await put('gallery/state.json', JSON.stringify(next), { access: 'public', token: token(), contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 0 });
+    return next;
+  } catch { return parsed; }
+}
+
 async function readState() {
   // Returns the stored state, or null when it genuinely does not exist
   // yet (first save creates it). A TRANSIENT read failure is different
   // from "not created": callers must not mistake it for revision 0 and
   // blindly overwrite the stored state, so it throws STATE_READ_FAILED
-  // and the handlers refuse (503) instead of writing.
+  // and the handlers refuse (503) instead of writing. A successfully
+  // read state passes through maybeRepairState (one-time rescue for
+  // the stale-fallback overwrite; no-op for healthy states).
+  let parsed = null;
   let readFailed = false;
   try {
     const result = await blobGet('gallery/state.json', { access: 'public', token: token() });
-    if (result && result.stream) { const text = await new Response(result.stream).text(); return JSON.parse(text); }
+    if (result && result.stream) { const text = await new Response(result.stream).text(); parsed = JSON.parse(text); }
   } catch { readFailed = true; /* not created yet, or a transient read error */ }
-  const storeId = process.env.HNMODEQ_STORE_ID || '';
-  if (!storeId) {
-    if (readFailed) throw new Error('STATE_READ_FAILED');
-    return null;
-  }
-  try {
-    const response = await fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`);
-    if (response.status === 404) {
+  if (!parsed) {
+    const storeId = process.env.HNMODEQ_STORE_ID || '';
+    if (!storeId) {
       if (readFailed) throw new Error('STATE_READ_FAILED');
       return null;
     }
-    if (!response.ok) throw new Error('STATE_READ_FAILED');
-    return await response.json();
-  } catch (error) {
-    if (error.message === 'STATE_READ_FAILED') throw error;
-    if (readFailed) throw new Error('STATE_READ_FAILED');
-    return null;
+    try {
+      const response = await fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`);
+      if (response.status === 404) {
+        if (readFailed) throw new Error('STATE_READ_FAILED');
+        return null;
+      }
+      if (!response.ok) throw new Error('STATE_READ_FAILED');
+      parsed = await response.json();
+    } catch (error) {
+      if (error.message === 'STATE_READ_FAILED') throw error;
+      if (readFailed) throw new Error('STATE_READ_FAILED');
+      return null;
+    }
   }
+  return maybeRepairState(parsed);
 }
 
 async function owner(req) {
@@ -300,4 +393,4 @@ module.exports = async function handler(req, res) {
     return reply(res, Number(error.status) || 502, { error: error.status === 503 ? error.message : error.status === 401 || error.status === 403 || error.status === 400 ? error.message : 'ارتباط با Vercel Blob برقرار نشد؛ دوباره تلاش کنید.', code: error.code || 'GALLERY_ERROR' });
   }
 };
-module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream, transcodeToH264, videoCodecOf };
+module.exports._internals = { inventory, isVideo, isImage, samePoster, stem, binary, ffmpeg, owner, probeStream, transcodeToH264, videoCodecOf, repairFingerprint, buildRepairState };
