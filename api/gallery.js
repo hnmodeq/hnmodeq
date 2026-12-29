@@ -334,6 +334,22 @@ function probeStream(url) {
 }
 
 async function get(req, res) {
+  if (req.query?.blobstate) {
+    // TEMPORARY recovery reader (remove after use): returns the raw
+    // legacy Blob state file so panel settings lost in the Blob-to-DB
+    // move (gallery tags, CV section order, item overrides) can be
+    // merged back into the database. Same public data class as
+    // ?state=1; the server-side token read bypasses the public-CDN
+    // usage limit that blocks direct downloads.
+    try {
+      const result = await blobGet('gallery/state.json', { access: 'public', token: token() });
+      if (!result || !result.stream) return reply(res, 404, { error: 'Blob state not found.', code: 'BLOB_STATE_NOT_FOUND' });
+      const parsed = JSON.parse(await new Response(result.stream).text());
+      return reply(res, 200, { source: 'blob-raw', revision: parsed.revision ?? null, updatedAt: parsed.updatedAt || '', data: parsed.data || parsed }, 'no-store');
+    } catch (error) {
+      return reply(res, 502, { error: String(error?.message || error).slice(0, 500), code: 'BLOB_READ_FAILED' });
+    }
+  }
   if (req.query?.state) {
     let current;
     try { current = await readState(); }
