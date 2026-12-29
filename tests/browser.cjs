@@ -57,8 +57,9 @@ const C = require('../gallery-core.js');
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.controls && video.playsInline), true);
   assert.equal(await page.locator('#gallery-video').evaluate(video => video.hasAttribute('disablepictureinpicture')), true); // no PiP pop-out icon in the player
   assert.equal(await page.locator('#video-dialog').evaluate(el => getComputedStyle(el).borderTopWidth), '0px'); // no accent frame around the player
-  { const d = (await portrait(page.locator('#video-dialog')))[0]; const v = (await portrait(page.locator('#gallery-video')))[0]; assert.ok(d.height > v.height + 60 && Math.abs(d.width - v.width) < 2); } // desktop: close/bar toolbars sit outside the 9:16 video
-  assertPortrait(await portrait(page.locator('#gallery-video')));
+  assertPortrait(await portrait(page.locator('#video-dialog'))); // dialog keeps its 9:16 frame; the bar lives in its lower strip
+  { const d = (await portrait(page.locator('#video-dialog')))[0]; const v = (await portrait(page.locator('#gallery-video')))[0]; assert.ok(d.height > v.height + 30 && Math.abs(d.width - v.width) < 2); } // bar strip below the video
+  /* desktop: video box is the stage minus the bar strip (no 9:16 assert here) */
   await page.waitForFunction(() => { const video = document.querySelector('#gallery-video'); return video.readyState >= 2 && !video.paused && video.currentTime > 0; }, null, { timeout: 20000 });
   const beforePlayer = await page.locator('#gallery-video').evaluate(video => video.currentTime); await page.waitForTimeout(350); assert.ok(await page.locator('#gallery-video').evaluate(video => video.currentTime) > beforePlayer);
   await page.screenshot({ path: path.join(__dirname, '..', '.cache', 'gallery-player.png') });
@@ -344,6 +345,10 @@ const C = require('../gallery-core.js');
   assert.equal(await page.evaluate(() => document.getElementById('dialog-prev').parentElement === document.getElementById('dialog-next').parentElement && document.getElementById('dialog-copy').parentElement !== document.getElementById('dialog-prev').parentElement), true); // share button sits outside the prev/next group
   assert.equal(await page.evaluate(() => { const c = document.getElementById('dialog-copy').getBoundingClientRect(); const n = document.getElementById('dialog-next').getBoundingClientRect(); return Math.abs(c.top - n.top) < 40 && c.left > n.right; }), true); // share and prev/next share one row: share right, prev/next left
   assert.ok(await page.evaluate(() => document.querySelector('.dialog-bar').getBoundingClientRect().top >= document.querySelector('.video-stage').getBoundingClientRect().bottom - 2)); // desktop: controls sit below the video, not overlaid on it
+  await page.mouse.move(720, 500);
+  await page.waitForFunction(() => document.querySelector('#close-video')?.classList.contains('is-hidden'), null, { timeout: 6000 }); // close button fades away while the mouse is idle
+  await page.mouse.move(760, 540);
+  await page.waitForFunction(() => !document.querySelector('#close-video')?.classList.contains('is-hidden'), null, { timeout: 6000 }); // and returns on mouse move
   assert.equal((await page.locator('#dialog-prev').innerText()).trim(), 'ویدیوی قبلی');
   assert.equal((await page.locator('#dialog-copy').innerText()).trim(), 'اشتراک گذاری');
   assert.ok((await page.locator('#dialog-tags').innerText()).includes('بازیگری')); // video tags shown in player
