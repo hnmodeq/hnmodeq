@@ -1,0 +1,95 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { repairFingerprint, buildRepairState } = require('../api/gallery.js')._internals;
+
+// The Dec-29 stale-fallback overwrite left the stored state as the
+// normalized legacy snapshot: full-default theme, default title, no
+// sections/tags and an empty items map. The one-time server rescue
+// (maybeRepairState in api/gallery.js) detects exactly that
+// fingerprint and rebuilds the owner's known-good rev-29 settings.
+
+const broken = () => ({
+  items: {},
+  sections: [],
+  tags: [],
+  categories: [{ id: 'motion', name: 'موشن گرافیک' }],
+  settings: {
+    siteTitle: 'گالری ویدیوها | حسین مدق',
+    columns: 5,
+    theme: { accent: '#a54cff', accent2: '#f04ecb', background: '#0b0b13', surface: '#191925', text: '#f6f5fb' },
+    profile: { name: 'حسین مدق' },
+  },
+});
+
+test('fingerprint matches the broken ancient-normalized state', () => {
+  assert.equal(repairFingerprint(broken()), true);
+  // Raw legacy shape (settings never filled in) also matches.
+  assert.equal(repairFingerprint({ items: {}, settings: {}, categories: [] }), true);
+});
+
+test('fingerprint does not match a healthy customized state', () => {
+  const healthy = broken();
+  healthy.settings.theme.accent = '#ffcf40';
+  healthy.settings.siteTitle = 'حسین مدق | نمونه کار | رزومه';
+  healthy.items = { '1.mp4': {} };
+  healthy.sections = [{ id: 'sec-motion', nameFa: 'موشن گرافیک' }];
+  assert.equal(repairFingerprint(healthy), false);
+  assert.equal(buildRepairState(healthy, ['1.mp4', '2.mp4']), null);
+});
+
+test('default theme alone with real items/sections/title is left alone', () => {
+  const data = broken();
+  data.items = { '1.mp4': { title: 'x' } };
+  data.sections = [{ id: 's1', nameFa: 'ویدیوگرافی / تولید محتوا' }];
+  data.settings.siteTitle = 'عنوان سفارشی';
+  assert.equal(repairFingerprint(data), false);
+});
+
+test('buildRepairState restores rev-29 settings and one entry per video', () => {
+  const repaired = buildRepairState(broken(), ['1.mp4', '2.mp4', '3.mp4']);
+  assert.ok(repaired);
+  assert.equal(repaired.settings.theme.accent, '#ffcf40');
+  assert.equal(repaired.settings.theme.background, '#000000');
+  assert.equal(repaired.settings.theme.surface, '#161616');
+  assert.equal(repaired.settings.siteTitle, 'حسین مدق | نمونه کار | رزومه');
+  assert.equal(repaired.settings.columns, 6);
+  assert.equal(repaired.settings.cvTextSize, 'sm');
+  assert.equal(repaired.settings.cvBackground, '#303030');
+  assert.equal(repaired.settings.cvPadding, 20);
+  assert.equal(repaired.settings.cvRadius, 28);
+  assert.equal(repaired.settings.profileVersion, 2);
+  assert.deepEqual(repaired.settings.profile.hiddenSections, ['experiences', 'education', 'courses', 'languages', 'achievements']);
+  assert.deepEqual(repaired.settings.profile.hiddenContacts, ['website', 'instagram', 'linkedin']);
+  assert.equal(repaired.settings.profile.name, 'حسین مدق'); // existing profile preserved
+  assert.deepEqual(Object.keys(repaired.items).sort(), ['1.mp4', '2.mp4', '3.mp4']);
+  assert.equal(repaired.sections.length, 6);
+  assert.equal(repaired.sections[0].nameFa, 'ویدیوگرافی / تولید محتوا');
+  assert.equal(repaired.sections[5].nameFa, 'تصویر برداری');
+});
+
+test('stale source fields are stripped so inventory URLs win; manual entries kept', () => {
+  const data = broken();
+  data.items = {
+    '1.mp4': { src: 'https://dead.example/old.mp4', url: 'https://dead.example/old.mp4', pathname: 'old.mp4', poster: 'https://dead.example/p.jpg', title: 'عنوان نگه‌داشته' },
+    'm.mp4': { manual: true, src: 'https://example.com/manual.mp4' },
+  };
+  const repaired = buildRepairState(data, ['1.mp4', '2.mp4']);
+  assert.equal(repaired.items['1.mp4'].src, undefined);
+  assert.equal(repaired.items['1.mp4'].poster, undefined);
+  assert.equal(repaired.items['1.mp4'].title, 'عنوان نگه‌داشته');
+  assert.equal(repaired.items['m.mp4'].src, 'https://example.com/manual.mp4');
+  assert.deepEqual(repaired.items['2.mp4'], {});
+});
+
+test('real sections are preserved when only items/theme are broken', () => {
+  const data = broken();
+  data.sections = [{ id: 'keep-me', nameFa: 'بخش سفارشی من' }];
+  const repaired = buildRepairState(data, ['1.mp4']);
+  assert.deepEqual(repaired.sections, [{ id: 'keep-me', nameFa: 'بخش سفارشی من' }]);
+});
+
+test('no inventory videos means no repair write', () => {
+  assert.equal(buildRepairState(broken(), []), null);
+  assert.equal(buildRepairState(broken(), null), null);
+});
