@@ -162,3 +162,9 @@ body.tags-bg .tag-filter-all.is-on{background:var(--gradient);color:#14141c}
 /* share button: own sub-row under prev/next, hug inline-end without stretching */
 .dialog-share-row{flex-basis:100%;display:flex}
 .dialog-copy-btn{flex-basis:auto}
+
+/* filter chips: no border at all; active state reads through the tag color */
+.tag-filter{border:0}
+.tag-filter:hover{border-color:transparent}
+.tag-filter.is-on{border-color:transparent;color:var(--tag,var(--purple))}
+body.tags-bg .tag-filter.is-on{color:var(--text)}
