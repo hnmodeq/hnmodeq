@@ -180,7 +180,7 @@ async function readState() {
       return null;
     }
     try {
-      const response = await fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`);
+      const response = await fetch(`https://${storeId.replace(/^store_/i, '').toLowerCase()}.public.blob.vercel-storage.com/gallery/state.json`);
       if (response.status === 404) {
         if (readFailed) throw new Error('STATE_READ_FAILED');
         return null;
