@@ -339,16 +339,28 @@ async function get(req, res) {
     // legacy Blob state file so panel settings lost in the Blob-to-DB
     // move (gallery tags, CV section order, item overrides) can be
     // merged back into the database. Same public data class as
-    // ?state=1; the server-side token read bypasses the public-CDN
-    // usage limit that blocks direct downloads.
+    // ?state=1. Hard timeouts: the quota-limited Blob API retries
+    // internally, so every read is raced against a deadline and
+    // failures are reported as JSON instead of hanging.
+    const withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_' + ms)), ms))]);
+    const errors = [];
     try {
-      const result = await blobGet('gallery/state.json', { access: 'public', token: token() });
-      if (!result || !result.stream) return reply(res, 404, { error: 'Blob state not found.', code: 'BLOB_STATE_NOT_FOUND' });
-      const parsed = JSON.parse(await new Response(result.stream).text());
-      return reply(res, 200, { source: 'blob-raw', revision: parsed.revision ?? null, updatedAt: parsed.updatedAt || '', data: parsed.data || parsed }, 'no-store');
-    } catch (error) {
-      return reply(res, 502, { error: String(error?.message || error).slice(0, 500), code: 'BLOB_READ_FAILED' });
-    }
+      const result = await withTimeout(blobGet('gallery/state.json', { access: 'public', token: token() }), 8000);
+      if (!result || !result.stream) errors.push('BLOB_NOT_FOUND');
+      else {
+        const parsed = JSON.parse(await withTimeout(new Response(result.stream).text(), 8000));
+        return reply(res, 200, { source: 'blob-raw', via: 'token-get', revision: parsed.revision ?? null, updatedAt: parsed.updatedAt || '', data: parsed.data || parsed }, 'no-store');
+      }
+    } catch (error) { errors.push('token-get: ' + String(error?.message || error).slice(0, 200)); }
+    try {
+      const storeId = String(process.env.HNMODEQ_STORE_ID || '').replace(/^store_/i, '').toLowerCase();
+      if (!storeId) throw new Error('NO_STORE_ID');
+      const response = await withTimeout(fetch(`https://${storeId}.public.blob.vercel-storage.com/gallery/state.json`), 8000);
+      if (!response.ok) throw new Error('PUBLIC_HTTP_' + response.status);
+      const parsed = await response.json();
+      return reply(res, 200, { source: 'blob-raw', via: 'public-get', revision: parsed.revision ?? null, updatedAt: parsed.updatedAt || '', data: parsed.data || parsed }, 'no-store');
+    } catch (error) { errors.push('public-get: ' + String(error?.message || error).slice(0, 200)); }
+    return reply(res, 502, { error: errors.join(' | '), code: 'BLOB_READ_FAILED', errors }, 'no-store');
   }
   if (req.query?.state) {
     let current;
