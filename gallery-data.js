@@ -62,12 +62,29 @@
         if (Array.isArray(rows) && rows.length && rows[0].data) {
           revision = 0; // Blob state not created yet; first save creates it at revision 1
           const normalized = core().normalizeState(rows[0].data);
+          // Record what we know about the server so saveState's 409 guard
+          // can tell a drifted-but-identical server snapshot from one that
+          // holds NEWER edits (PR #30 guard). The legacy row is NOT the
+          // server's current state — it is a pre-Blob snapshot — but it is
+          // the snapshot this session based its draft on, so pinning it
+          // here means a later save that meets a diverged Blob state
+          // surfaces the conflict instead of silently overwriting it with
+          // the old snapshot (the stale-fallback overwrite bug).
+          lastKnownJson = JSON.stringify(normalized);
           cacheLocal(normalized);
           return normalized;
         }
       }
     } catch { /* unavailable */ }
-    return core().normalizeState(cachedState());
+    const normalized = core().normalizeState(cachedState());
+    // Same pin as the Supabase fallback above: this draft is based on the
+    // local snapshot, so record it — a save that meets a diverged server
+    // state must surface the 409 conflict instead of overwriting it with
+    // this (possibly stale) snapshot. Even pure defaults get pinned: if
+    // the server holds real edits, overwriting them with defaults is the
+    // worst outcome, and a page refresh resolves it.
+    lastKnownJson = JSON.stringify(normalized);
+    return normalized;
   }
 
   async function saveState(data) {

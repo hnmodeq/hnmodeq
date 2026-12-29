@@ -556,6 +556,47 @@ const C = require('../gallery-core.js');
   await admin.locator('#set-cvscrollsync').uncheck();
   await admin.locator('#save-btn').click();
   await admin.waitForFunction(async () => { const r = await fetch('/api/gallery?state=1'); if (!r.ok) return false; const v = await r.json(); return v.data?.settings?.cvScrollSync !== true; }, null, { timeout: 15000 });
+  // REGRESSION (stale-fallback overwrite): when the Blob GET fails and
+  // loadState falls back (legacy Supabase / local cache), the session's
+  // draft is based on that stale snapshot. A later save must NOT blindly
+  // overwrite a diverged server state with it — the 409 guard (PR #30)
+  // only works when lastKnownJson is pinned on the fallback path. The
+  // context routes Supabase to a fast 404, so the fallback here is the
+  // local cache seeded below.
+  await admin.evaluate(async () => {
+    const marker = window.GalleryCore.normalizeState({ settings: { siteTitle: '__SERVER_MARKER__' }, sections: [] });
+    await window.GalleryData.saveState(marker);
+  });
+  await admin.evaluate(() => {
+    const old = window.GalleryCore.normalizeState({ settings: { siteTitle: '__OLD_SNAPSHOT__' }, sections: [] });
+    localStorage.setItem('hnmodeq-gallery-state-v1', JSON.stringify({ data: old, revision: 0 }));
+  });
+  let stateGets = 0;
+  await admin.route('**/api/gallery**', route => {
+    const req = route.request();
+    if (req.method() === 'GET' && req.url().includes('state=1')) {
+      stateGets += 1;
+      if (stateGets === 1) return route.abort('failed');
+    }
+    return route.continue();
+  });
+  await admin.reload({ waitUntil: 'networkidle' });
+  await admin.evaluate(async () => {
+    window.__guardOut = null;
+    try {
+      await window.GalleryData.saveState(window.GalleryCore.normalizeState({ settings: { siteTitle: '__FALLBACK_WRITE__' }, sections: [] }));
+      window.__guardOut = { saved: true };
+    } catch (error) { window.__guardOut = { saved: false, status: error.status || 0, message: error.message }; }
+  });
+  await admin.waitForFunction(() => window.__guardOut !== null, null, { timeout: 15000 });
+  const guardOut = await admin.evaluate(() => window.__guardOut);
+  assert.ok(guardOut.saved === false && guardOut.status === 409, `stale fallback draft must NOT overwrite diverged server state: ${JSON.stringify(guardOut)}`);
+  const serverTitle = await admin.evaluate(async () => {
+    const r = await fetch('/api/gallery?state=1');
+    return r.ok ? (await r.json()).data?.settings?.siteTitle || null : null;
+  });
+  assert.equal(serverTitle, '__SERVER_MARKER__');
+  await admin.unrouteAll();
   assert.deepEqual(errors, []);
   await browser.close(); console.log('Browser tests passed: clean gallery home, sections, player, mobile and lean admin.');
 })().catch(error => { console.error(error); process.exit(1); });
